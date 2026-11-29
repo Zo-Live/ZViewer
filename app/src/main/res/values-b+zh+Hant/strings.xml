@@ -39,7 +39,7 @@
     <string name="feedback_ticks_and_boundaries">刻度與邊界</string>
     <string name="interaction_enabled">啟用</string>
     <string name="motion_category_enabled_hint">關閉後，以下動畫速度維持為「適中」。</string>
-    <string name="feedback_category_enabled_hint">關閉後，以下觸覺回饋將無法使用。</string>
+    <string name="feedback_category_enabled_hint">關閉後，以下觸覺回饋無法使用。</string>
     <string name="back_to_animation_settings">返回動畫設定</string>
     <string name="back_to_haptic_settings">返回觸覺回饋設定</string>
     <string name="motion_app_navigation">應用程式頁面切換</string>
@@ -93,7 +93,7 @@
     <string name="show_favorite_icon_hint">在封面右下角顯示收藏按鈕</string>
     <string name="preferred_startup_page">首選啟動頁</string>
     <string name="startup_page">頁面</string>
-    <string name="startup_filter">篩選項</string>
+    <string name="startup_filter">篩選條件</string>
     <string name="resume_reading_on_startup">啟動即繼續閱讀</string>
     <string name="reading">閱讀</string>
     <string name="library_and_storage">書庫與儲存空間</string>

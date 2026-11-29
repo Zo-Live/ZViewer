@@ -187,7 +187,7 @@ class SettingsMenuTest {
     @Test fun preferredStartupPageAppliesToEachNewLaunch() {
         val startupPage = setting("首选启动页")
         val page = setting("页面")
-        val filter = setting("筛选项")
+        val filter = setting("筛选条件")
         val resumeReading = setting("启动即继续阅读")
         val library = rule.onNode(hasText("书库") and isSelectable())
         val favorites = rule.onNode(hasText("收藏") and isSelectable())
@@ -384,7 +384,7 @@ class SettingsMenuTest {
         rule.onNodeWithContentDescription("全部选项").assertDoesNotExist()
         setting("确认与开启").performClick()
         val favorite = setting("添加收藏")
-        master.assert(hasText("关闭后，以下触感效果将不可用。")).assertIsOn()
+        master.assert(hasText("关闭后，以下触感效果不可用。")).assertIsOn()
         favorite.assertIsOn().performClick().assertIsOff()
         master.performClick().assertIsOff()
         favorite.assertIsNotEnabled().assertIsOff()
