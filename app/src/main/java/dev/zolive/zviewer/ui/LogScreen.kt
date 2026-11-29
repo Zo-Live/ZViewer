@@ -23,6 +23,7 @@ import android.view.textclassifier.TextClassifier
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,6 +104,15 @@ fun LogDetailScreen(file: DiagnosticLog.LogFile, onBack: () -> Unit) {
     }
     val content = result?.getOrNull()
     var actionRunning by remember { mutableStateOf(false) }
+    var copiesCompleted by remember(file.uri) { mutableIntStateOf(0) }
+    val copyProgress = remember(file.uri) { Animatable(0f) }
+    val copyAnimation = iconAnimationSpec()
+    LaunchedEffect(copiesCompleted, copyProgress) {
+        if (copiesCompleted > 0) {
+            copyProgress.snapTo(0f)
+            copyProgress.animateTo(1f, copyAnimation)
+        }
+    }
     fun runAction(errorMessage: Int, action: suspend () -> Unit) {
         if (actionRunning) return
         actionRunning = true
@@ -134,7 +144,7 @@ fun LogDetailScreen(file: DiagnosticLog.LogFile, onBack: () -> Unit) {
             context.startActivity(Intent.createChooser(intent, null))
         }
     }
-    fun copyLog(text: String) {
+    fun copyLog(text: String, onCopied: () -> Unit = {}) {
         runAction(R.string.log_copy_failed) {
             val clip = if (text.length <= MAX_INLINE_LOG_CHARS) {
                 ClipData.newPlainText(file.name, text)
@@ -145,6 +155,7 @@ fun LogDetailScreen(file: DiagnosticLog.LogFile, onBack: () -> Unit) {
                 ClipData.newUri(context.contentResolver, file.name, uri)
             }
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+            onCopied()
         }
     }
     fun openSelection(selection: String, intent: Intent, errorMessage: Int) {
@@ -167,9 +178,9 @@ fun LogDetailScreen(file: DiagnosticLog.LogFile, onBack: () -> Unit) {
                 AnimatedIconButton(enabled = !actionRunning && content != null, onClick = {
                     shareLog()
                 }) { progress -> LogShareIcon(progress) }
-                AnimatedIconButton(enabled = !actionRunning && content != null, onClick = {
-                    content?.let { copyLog(it) }
-                }) { progress -> LogCopyIcon(progress) }
+                IconButton(enabled = !actionRunning && content != null, onClick = {
+                    content?.let { copyLog(it) { copiesCompleted++ } }
+                }) { LogCopyIcon(copyProgress.asState()) }
             },
         )
     }) { padding ->

@@ -1,22 +1,22 @@
 package dev.zolive.zviewer.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.util.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import dev.zolive.zviewer.R
-import kotlin.math.abs
 
 // Material Symbols Rounded 的 960 × 960 视口坐标。
 private const val SymbolViewport = 960f
@@ -49,34 +49,16 @@ internal fun LogShareIcon(progress: State<Float>) {
 
 @Composable
 internal fun LogCopyIcon(progress: State<Float>) {
-    val color = LocalContentColor.current
-    Icon(
-        painterResource(R.drawable.ic_symbol_content_copy),
-        stringResource(R.string.copy_log),
-        Modifier.drawWithCache {
-            val reveal = Path()
-            val scale = size.width / SymbolViewport
-            // 填充样式补齐前页内框，略盖过原描边内侧的抗锯齿边缘。
-            val fillOrigin = Offset(336f, 136f) * scale
-            val fillSize = Size(408f * scale, 528f * scale)
-            onDrawWithContent {
-                drawContent()
-                val fraction = FastOutSlowInEasing.transform(1f - abs(2f * progress.value - 1f))
-                if (fraction == 1f) {
-                    drawRect(color, fillOrigin, fillSize)
-                } else if (fraction > 0f) {
-                    // 斜线 x - y 从前页内框的右上角扫到左下角。
-                    val offset = lerp(720f - 160f, 360f - 640f, fraction) / SymbolViewport
-                    reveal.rewind()
-                    reveal.moveTo(offset * size.width, 0f)
-                    reveal.lineTo(size.width, 0f)
-                    reveal.lineTo(size.width, (1f - offset) * size.height)
-                    reveal.close()
-                    clipPath(reveal) {
-                        drawRect(color, fillOrigin, fillSize)
-                    }
-                }
-            }
-        },
-    )
+    val copy = painterResource(R.drawable.ic_symbol_content_copy)
+    val check = painterResource(R.drawable.ic_symbol_check)
+    val description = stringResource(R.string.copy_log)
+    val tint = ColorFilter.tint(LocalContentColor.current)
+    Canvas(Modifier.size(24.dp).semantics { contentDescription = description }) {
+        val elapsed = progress.value
+        val fadeIn = elapsed / .30f
+        val fadeOut = (1f - elapsed) / .35f
+        val checkAlpha = FastOutSlowInEasing.transform(minOf(fadeIn, 1f, fadeOut))
+        with(copy) { draw(size, alpha = 1f - checkAlpha, colorFilter = tint) }
+        with(check) { draw(size, alpha = checkAlpha, colorFilter = tint) }
+    }
 }
