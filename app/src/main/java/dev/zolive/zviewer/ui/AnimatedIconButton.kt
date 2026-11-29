@@ -30,8 +30,8 @@ import kotlinx.coroutines.launch
 private const val IconDurationMillis = 300
 
 @Composable
-internal fun iconAnimationSpec(easing: Easing = LinearEasing) =
-    tween<Float>(animationSpeed(AnimationEffect.Icons).duration(IconDurationMillis), easing = easing)
+internal fun iconAnimationSpec(easing: Easing = LinearEasing, durationMillis: Int = IconDurationMillis) =
+    tween<Float>(animationSpeed(AnimationEffect.Icons).duration(durationMillis), easing = easing)
 
 @Composable
 internal fun AnimatedIconButton(

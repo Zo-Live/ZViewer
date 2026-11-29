@@ -21,6 +21,10 @@ import dev.zolive.zviewer.R
 // Material Symbols Rounded 的 960 × 960 视口坐标。
 private const val SymbolViewport = 960f
 private val ShareDotCenters = listOf(Offset(720f, 200f), Offset(240f, 480f), Offset(720f, 760f))
+private const val CopyFadeInMillis = 90
+private const val CopyCheckHoldMillis = 195
+private const val CopyFadeOutMillis = 105
+internal const val LogCopyAnimationMillis = CopyFadeInMillis + CopyCheckHoldMillis + CopyFadeOutMillis
 
 @Composable
 internal fun LogShareIcon(progress: State<Float>) {
@@ -54,9 +58,9 @@ internal fun LogCopyIcon(progress: State<Float>) {
     val description = stringResource(R.string.copy_log)
     val tint = ColorFilter.tint(LocalContentColor.current)
     Canvas(Modifier.size(24.dp).semantics { contentDescription = description }) {
-        val elapsed = progress.value
-        val fadeIn = elapsed / .30f
-        val fadeOut = (1f - elapsed) / .35f
+        val elapsed = progress.value * LogCopyAnimationMillis
+        val fadeIn = elapsed / CopyFadeInMillis
+        val fadeOut = (LogCopyAnimationMillis - elapsed) / CopyFadeOutMillis
         val checkAlpha = FastOutSlowInEasing.transform(minOf(fadeIn, 1f, fadeOut))
         with(copy) { draw(size, alpha = 1f - checkAlpha, colorFilter = tint) }
         with(check) { draw(size, alpha = checkAlpha, colorFilter = tint) }

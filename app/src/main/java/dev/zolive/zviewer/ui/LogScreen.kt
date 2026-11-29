@@ -106,7 +106,7 @@ fun LogDetailScreen(file: DiagnosticLog.LogFile, onBack: () -> Unit) {
     var actionRunning by remember { mutableStateOf(false) }
     var copiesCompleted by remember(file.uri) { mutableIntStateOf(0) }
     val copyProgress = remember(file.uri) { Animatable(0f) }
-    val copyAnimation = iconAnimationSpec()
+    val copyAnimation = iconAnimationSpec(durationMillis = LogCopyAnimationMillis)
     LaunchedEffect(copiesCompleted, copyProgress) {
         if (copiesCompleted > 0) {
             copyProgress.snapTo(0f)
