@@ -15,7 +15,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -660,12 +663,23 @@ private fun DiagnosticsSettings(
     },
         trailingContent = {
             val showReset = settings.logDirectory != null
-            val duration = settingsTransitionDuration(180)
-            AnimatedVisibility(visible = showReset, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
-                IconButton(onClick = { model.setLogDirectory(null) }, enabled = showReset,
-                    modifier = Modifier.width(SettingsActionWidth)) {
-                    Icon(
-                        painterResource(R.drawable.ic_symbol_refresh), stringResource(R.string.restore_default_directory),
+            val rotationSpec = iconAnimationSpec(FastOutSlowInEasing)
+            AnimatedVisibility(
+                visible = showReset,
+                enter = fadeIn(tween(settingsTransitionDuration(180))),
+                exit = fadeOut(tween(rotationSpec.durationMillis, easing = LinearEasing)),
+            ) {
+                val rotation = transition.animateFloat(transitionSpec = { rotationSpec }, label = "Reset settings rotation") {
+                    if (it == EnterExitState.PostExit) -360f else 0f
+                }
+                IconButton(
+                    onClick = { model.setLogDirectory(null) },
+                    enabled = showReset,
+                    modifier = Modifier.width(SettingsActionWidth),
+                    colors = IconButtonDefaults.iconButtonColors(disabledContentColor = LocalContentColor.current),
+                ) {
+                    ResetSettingsIcon(
+                        rotation, stringResource(R.string.restore_default_directory),
                         Modifier.offset(x = (SettingsActionWidth - SettingsTrailingIconSize) / 2)
                             .size(SettingsTrailingIconSize),
                     )

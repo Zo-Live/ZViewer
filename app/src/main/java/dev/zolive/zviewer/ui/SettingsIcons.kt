@@ -1,5 +1,6 @@
 package dev.zolive.zviewer.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.painterResource
 import dev.zolive.zviewer.R
@@ -56,4 +58,29 @@ internal fun ThemePaletteIcon(progress: State<Float>, description: String) {
             }
         }
     })
+}
+
+@Composable
+internal fun ResetSettingsIcon(rotation: State<Float>, description: String, modifier: Modifier = Modifier) {
+    Box(modifier, propagateMinConstraints = true) {
+        Icon(painterResource(R.drawable.ic_symbol_reset_settings_arrow), description, Modifier.drawWithCache {
+            val unit = size.width / 960f
+            // 遮罩沿右下角两根调节杠各留 40 个矢量坐标单位的间隙。
+            val slidersMask = Path().apply {
+                moveTo(480f * unit, 530f * unit)
+                lineTo(680f * unit, 530f * unit)
+                lineTo(680f * unit, 480f * unit)
+                lineTo(size.width, 480f * unit)
+                lineTo(size.width, size.height)
+                lineTo(480f * unit, size.height)
+                close()
+            }
+            onDrawWithContent {
+                clipPath(slidersMask, ClipOp.Difference) {
+                    rotate(rotation.value) { this@onDrawWithContent.drawContent() }
+                }
+            }
+        })
+        Icon(painterResource(R.drawable.ic_symbol_reset_settings_sliders), null, Modifier.matchParentSize())
+    }
 }
