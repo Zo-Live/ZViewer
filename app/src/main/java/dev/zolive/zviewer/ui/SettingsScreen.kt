@@ -15,7 +15,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -104,6 +107,8 @@ private val SettingsTrailingMinWidth = 52.dp
 private val SettingsTrailingGap = 16.dp
 private val SettingsSupportingMaxWidth = 480.dp
 private const val DisabledSettingsContentOpacity = 0.38f
+private val ThemeDialogEnterEasing = CubicBezierEasing(.45f, 0f, .75f, 1f)
+private val ThemeDialogExitEasing = CubicBezierEasing(.08f, 0f, .32f, 1f)
 
 @Composable
 private fun settingsTransitionDuration(millis: Int): Int {
@@ -233,6 +238,21 @@ internal fun SettingsPage(
 @Composable
 private fun AppearanceSettings(settings: ReaderSettings, onSettings: (ReaderSettings) -> Unit) {
     var customColor by remember { mutableStateOf(false) }
+    var dialogLaidOut by remember { mutableStateOf(false) }
+    val dialogSpeed = animationSpeed(AnimationEffect.Dialog)
+    val dialogOpacity = updateTransition(customColor && dialogLaidOut, label = "Theme color dialog").animateFloat(
+        transitionSpec = {
+            if (targetState) tween(dialogSpeed.duration(220), easing = ThemeDialogEnterEasing)
+            else tween(dialogSpeed.duration(150), easing = ThemeDialogExitEasing)
+        },
+        label = "Theme color dialog opacity",
+    ) { if (it) 1f else 0f }
+    // 趁背景里的调色盘还看得清，播完整段填充或收回动画。
+    val paletteOpacityLimit = if (animationSpeed(AnimationEffect.Icons) == AnimationSpeed.Enhanced) .45f else .55f
+    val paletteFill = remember(dialogOpacity, paletteOpacityLimit) {
+        derivedStateOf { (dialogOpacity.value / paletteOpacityLimit).coerceIn(0f, 1f) }
+    }
+    val dialogVisible by remember(dialogOpacity) { derivedStateOf { dialogOpacity.value > 0f } }
     val haptic = hapticFeedback(HapticEvent.ThemeColorPreset)
     PreferenceMenu(
         title = stringResource(R.string.app_theme),
@@ -280,7 +300,12 @@ private fun AppearanceSettings(settings: ReaderSettings, onSettings: (ReaderSett
                 if (selected) Icon(painterResource(R.drawable.ic_symbol_check), null, Modifier.size(20.dp), Color.White)
             }
         }
-        IconButton(onClick = { customColor = true }, Modifier.size(44.dp)) { Icon(painterResource(R.drawable.ic_symbol_palette), stringResource(R.string.custom_theme_color)) }
+        IconButton(onClick = {
+            if (!dialogVisible) dialogLaidOut = false
+            customColor = true
+        }, Modifier.size(44.dp)) {
+            ThemePaletteIcon(progress = paletteFill, description = stringResource(R.string.custom_theme_color))
+        }
     }
     Spacer(Modifier.height(11.5.dp))
     PreferenceSwitch(
@@ -289,15 +314,19 @@ private fun AppearanceSettings(settings: ReaderSettings, onSettings: (ReaderSett
         checked = settings.verificationFollowsTheme,
         enabled = settings.verifyOnStartup,
     ) { onSettings(settings.copy(verificationFollowsTheme = it)) }
-    if (customColor) {
+    if (customColor || dialogVisible) {
         ThemeColorDialog(
             accent = settings.accent,
             dark = isDarkTheme(settings.theme),
             dynamicColor = useDynamicColor,
+            opacity = dialogOpacity,
+            onLayout = { dialogLaidOut = true },
             onDismiss = { customColor = false },
             onApply = {
-                onSettings(settings.copy(accent = it, dynamicColor = false))
-                customColor = false
+                if (customColor) {
+                    customColor = false
+                    onSettings(settings.copy(accent = it, dynamicColor = false))
+                }
             },
         )
     }

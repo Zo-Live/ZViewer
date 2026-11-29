@@ -30,6 +30,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,12 +46,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -76,6 +79,8 @@ internal fun ThemeColorDialog(
     accent: Long,
     dark: Boolean,
     dynamicColor: Boolean,
+    opacity: State<Float>,
+    onLayout: () -> Unit,
     onDismiss: () -> Unit,
     onApply: (Long) -> Unit,
 ) {
@@ -95,6 +100,11 @@ internal fun ThemeColorDialog(
     SettingsAlertDialog(
         onDismissRequest = onDismiss,
         resizeForKeyboard = true,
+        modifier = Modifier.onGloballyPositioned { onLayout() }.graphicsLayer {
+            alpha = opacity.value
+            translationY = 16.dp.toPx() * (1f - alpha)
+        },
+        windowOpacity = opacity,
         title = { Text(stringResource(R.string.custom_theme_color)) },
         text = {
             Column(
