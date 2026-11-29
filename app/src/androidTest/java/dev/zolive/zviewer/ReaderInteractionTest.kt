@@ -1050,6 +1050,54 @@ class ReaderInteractionTest {
         waitForPlayback()
     }
 
+    @Test fun verticalContinuousImagesMeetWithoutCanvasPixels() {
+        val context = rule.activity
+        val colors = listOf(Color.BLUE, Color.RED)
+        val pages = listOf(599, 601).mapIndexed { index, width ->
+            val file = File(context.cacheDir, "vertical-seam-page-$index.png")
+            val bitmap = Bitmap.createBitmap(width, 900, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(colors[index])
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+            PageSource(file.name, filePath = file.absolutePath)
+        }
+        session = BookSession(Book("vertical-seam", "test", "连续阅读接缝测试", "folder", 0, 0), pages)
+        val repository = BookRepository(context)
+        rule.setContent {
+            ReaderScreen(session, 0, ReaderSettings(vertical = true, paged = false, loopMode = false),
+                repository, onSettings = {}, onProgress = {}, onBack = {})
+        }
+
+        val list = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))
+        rule.waitUntil(20_000) { 1 in visibleImageBounds() }
+        val firstPageHeight = rule.runOnIdle {
+            descendants(context.window.decorView).filterIsInstance<ZoomImageView>()
+                .single { it.contentDescription == context.getString(R.string.image_accessibility, 1) }.height
+        }
+        val viewportHeight = list.fetchSemanticsNode().boundsInRoot.height
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { scroll ->
+            scroll(0f, (firstPageHeight - viewportHeight / 2).coerceAtLeast(0f))
+        }
+        rule.waitUntil(20_000) { visibleImageBounds().keys.containsAll(listOf(1, 2)) }
+
+        val bounds = visibleImageBounds()
+        val first = bounds.getValue(1)
+        val second = bounds.getValue(2)
+        val screenOrigin = rule.runOnIdle { IntArray(2).also(context.window.decorView::getLocationOnScreen) }
+        val x = first.centerX() + screenOrigin[0]
+        val firstBottom = first.bottom + screenOrigin[1]
+        val secondTop = second.top + screenOrigin[1]
+        val shot = screenshot("vertical-continuous-seam")
+        try {
+            for (y in (minOf(firstBottom, secondTop) - 4) until (maxOf(firstBottom, secondTop) + 4)) {
+                val expected = if (y < firstBottom) colors[0] else colors[1]
+                assertEquals("连续图片交界处的像素 ($x, $y)", expected, shot.getPixel(x, y))
+            }
+        } finally {
+            shot.recycle()
+        }
+    }
+
     @Test fun horizontalContinuousImagesMeetWithoutSpacing() {
         open(video = false, loop = false, vertical = false, paged = false)
         dragAcrossHorizontalImage()
