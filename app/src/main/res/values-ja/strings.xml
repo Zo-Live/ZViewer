@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings">設定</string>
+    <string name="open_settings_page">「%1$s」を開く</string>
     <string name="back_to_library">ライブラリに戻る</string>
     <string name="appearance">外観</string>
     <string name="app_theme">アプリのテーマ</string>
@@ -117,6 +118,7 @@
     <string name="write_diagnostic_logs">診断ログを出力</string>
     <string name="write_diagnostic_logs_hint">端末情報、動作状況、エラーを記録します。</string>
     <string name="log_directory">ログフォルダー</string>
+    <string name="choose_log_directory">ログフォルダーを選択</string>
     <string name="log_default_directory">既定：アプリ専用の logs/ フォルダー</string>
     <string name="restore_default_directory">既定のフォルダーに戻す</string>
     <string name="view_logs">ログを表示</string>
@@ -286,7 +288,7 @@
     <string name="pause_video">動画を一時停止</string>
     <string name="play_video">動画を再生</string>
     <string name="video_playback_progress">動画の再生位置</string>
-    <string name="video_speed">再生速度</string>
+    <string name="choose_video_speed">再生速度を選択</string>
     <string name="lock_video_speed">再生速度を固定</string>
     <string name="unlock_video_speed">再生速度の固定を解除</string>
     <string name="video_speed_locked">再生速度を固定中</string>

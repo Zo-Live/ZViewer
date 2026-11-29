@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings">设置</string>
+    <string name="open_settings_page">打开%1$s</string>
     <string name="back_to_library">返回书库</string>
     <string name="appearance">外观</string>
     <string name="app_theme">应用主题</string>
@@ -117,6 +118,7 @@
     <string name="write_diagnostic_logs">输出诊断日志</string>
     <string name="write_diagnostic_logs_hint">记录设备信息、运行状态与错误</string>
     <string name="log_directory">日志目录</string>
+    <string name="choose_log_directory">选择日志目录</string>
     <string name="log_default_directory">默认：应用专属目录 logs/</string>
     <string name="restore_default_directory">恢复默认目录</string>
     <string name="view_logs">查看日志</string>
@@ -287,7 +289,7 @@
     <string name="pause_video">暂停视频</string>
     <string name="play_video">播放视频</string>
     <string name="video_playback_progress">视频播放进度</string>
-    <string name="video_speed">播放倍速</string>
+    <string name="choose_video_speed">选择播放倍速</string>
     <string name="lock_video_speed">锁定播放倍速</string>
     <string name="unlock_video_speed">解锁播放倍速</string>
     <string name="video_speed_locked">播放倍速已锁定</string>

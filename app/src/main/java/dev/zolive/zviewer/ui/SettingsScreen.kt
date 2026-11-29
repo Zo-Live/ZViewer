@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -137,6 +138,7 @@ internal enum class SettingsSection(@StringRes val title: Int, @DrawableRes val 
 internal fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) {
     SettingsPage(R.string.settings, R.string.back_to_library, onBack) {
         SettingsSection.entries.forEach { section ->
+            val title = stringResource(section.title)
             SettingsListItem(
                 headlineContent = {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -144,7 +146,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsSection) -> Uni
                             painterResource(section.icon), null, Modifier.size(SettingsSectionIconSize),
                             tint = MaterialTheme.colorScheme.primary,
                         )
-                        Text(stringResource(section.title))
+                        Text(title)
                     }
                 },
                 trailingContent = {
@@ -153,7 +155,9 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsSection) -> Uni
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
-                modifier = Modifier.clickable(role = Role.Button) { onOpen(section) },
+                modifier = Modifier.clickable(
+                    role = Role.Button, onClickLabel = stringResource(R.string.open_settings_page, title),
+                ) { onOpen(section) },
             )
         }
     }
@@ -369,10 +373,14 @@ private fun AppPreferences(
 
 @Composable
 internal fun SettingsPageLink(@StringRes title: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    val label = stringResource(title)
     SettingsListItem(
-        headlineContent = { Text(stringResource(title)) },
+        headlineContent = { Text(label) },
         trailingContent = { Icon(painterResource(R.drawable.ic_symbol_keyboard_arrow_right), null) },
-        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        modifier = Modifier.clickable(
+            enabled = enabled, role = Role.Button,
+            onClickLabel = stringResource(R.string.open_settings_page, label), onClick = onClick,
+        ),
         enabled = enabled,
     )
 }
@@ -442,7 +450,9 @@ private fun LibraryStorageSettings(state: LibraryState, model: LibraryViewModel,
     SettingsListItem(headlineContent = { Text(stringResource(R.string.library_directory)) }, supportingContent = {
         Text(state.treeUri?.let { Uri.decode(it.substringAfterLast('/')) } ?: stringResource(R.string.no_directory_selected))
     },
-        modifier = Modifier.clickable(onClick = onChooseLibrary))
+        modifier = Modifier.clickable(
+            role = Role.Button, onClickLabel = stringResource(R.string.choose_library_directory), onClick = onChooseLibrary,
+        ))
     PreferenceSwitch(stringResource(R.string.current_library_cache_only),
         stringResource(R.string.current_library_cache_only_hint), settings.currentLibraryCacheOnly) {
         model.settings(settings.copy(currentLibraryCacheOnly = it))
@@ -633,7 +643,9 @@ private fun DiagnosticsSettings(
                 }
             }
         },
-        modifier = Modifier.clickable { logPicker.launch(null) })
+        modifier = Modifier.clickable(
+            role = Role.Button, onClickLabel = stringResource(R.string.choose_log_directory),
+        ) { logPicker.launch(null) })
     SettingsListItem(headlineContent = { Text(stringResource(R.string.view_logs)) },
         trailingContent = { Icon(painterResource(R.drawable.ic_symbol_keyboard_arrow_right), null) },
         modifier = Modifier.clickable(enabled = !logOperationRunning, role = Role.Button, onClick = onViewLogs))
@@ -731,8 +743,12 @@ private fun ApplicationSettings(
             }
         },
     )
-    SettingsListItem(headlineContent = { Text(stringResource(R.string.about)) },
-        modifier = Modifier.clickable(role = Role.Button) { about = true })
+    val aboutLabel = stringResource(R.string.about)
+    val licensesLabel = stringResource(R.string.open_source_licenses)
+    SettingsListItem(headlineContent = { Text(aboutLabel) },
+        modifier = Modifier.clickable(
+            role = Role.Button, onClickLabel = stringResource(R.string.open_settings_page, aboutLabel),
+        ) { about = true })
     SettingsListItem(headlineContent = { Text(stringResource(R.string.view_on_github)) },
         modifier = Modifier.clickable(role = Role.Button) {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Zo-Live/ZViewer"))
@@ -749,14 +765,20 @@ private fun ApplicationSettings(
     if (about) SettingsAlertDialog(onDismissRequest = { about = false }, title = { Text(stringResource(R.string.about_title)) },
         text = { Text(stringResource(R.string.about_description, BuildConfig.VERSION_NAME), Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = { about = false }) { Text(stringResource(R.string.ok)) } },
-        dismissButton = { TextButton(onClick = { about = false; licenses = true }) { Text(stringResource(R.string.open_source_licenses)) } })
+        dismissButton = {
+            val action = stringResource(R.string.open_settings_page, licensesLabel)
+            TextButton(
+                onClick = { about = false; licenses = true },
+                modifier = Modifier.semantics { onClick(label = action, action = null) },
+            ) { Text(licensesLabel) }
+        })
     if (licenses) {
         val notices by produceState(stringResource(R.string.loading_licenses)) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 context.assets.open("open_source_notices.txt").bufferedReader().use { it.readText() }
             }
         }
-        SettingsAlertDialog(onDismissRequest = { licenses = false }, title = { Text(stringResource(R.string.open_source_licenses)) },
+        SettingsAlertDialog(onDismissRequest = { licenses = false }, title = { Text(licensesLabel) },
             text = {
                 Column(
                     Modifier.height(420.dp).verticalScroll(rememberScrollState()),

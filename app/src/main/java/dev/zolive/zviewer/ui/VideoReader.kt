@@ -745,7 +745,7 @@ private fun VideoSpeedMenu(state: VideoPlaybackState, enabled: Boolean) {
     val haptic = hapticFeedback(HapticEvent.VideoSpeedSelection)
     val lockHaptic = hapticFeedback(HapticEvent.VideoSpeedLock)
     val unlockHaptic = hapticFeedback(HapticEvent.VideoSpeedUnlock)
-    val label = stringResource(R.string.video_speed)
+    val label = stringResource(R.string.choose_video_speed)
     val lockAction = stringResource(if (locked) R.string.unlock_video_speed else R.string.lock_video_speed)
     val lockDescription = stringResource(R.string.video_speed_locked)
     val style = MaterialTheme.typography.labelMedium

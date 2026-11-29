@@ -19,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import dev.zolive.zviewer.R
 import dev.zolive.zviewer.data.AnimationEffect
 import kotlinx.coroutines.Job
@@ -68,7 +71,11 @@ internal fun settingsIconProgress(settingsOpen: Boolean): State<Float> = animate
 
 @Composable
 internal fun SettingsIconButton(description: String, progress: State<Float>, active: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = { if (active) onClick() }) {
+    val action = stringResource(R.string.open_settings_page, description)
+    IconButton(
+        onClick = { if (active) onClick() },
+        modifier = Modifier.semantics { this.onClick(label = action, action = null) },
+    ) {
         Icon(painterResource(R.drawable.ic_symbol_settings), description, Modifier.graphicsLayer {
             rotationZ = 30f * progress.value
         })

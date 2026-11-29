@@ -615,10 +615,13 @@ class ReaderInteractionTest {
             val coordinates = node.layoutInfo.coordinates
             node.boundsInWindow.translate(coordinates.positionOnScreen() - coordinates.positionInWindow())
         }
+        val chooseSpeed = rule.activity.getString(R.string.choose_video_speed)
         var displayed = "1.0x"
         for ((text, rate) in rates) {
             val anchor = rule.onNode(button and hasText(displayed)).assertIsDisplayed()
-            val anchorBounds = screenBounds(anchor.fetchSemanticsNode())
+            val anchorNode = anchor.fetchSemanticsNode()
+            assertEquals(chooseSpeed, anchorNode.config[SemanticsActions.OnClick].label)
+            val anchorBounds = screenBounds(anchorNode)
             anchor.performClick()
             rule.onNode(menuItem and hasText(displayed)).assertIsSelected()
             val bounds = rates.map { (option, _) -> screenBounds(rule.onNode(menuItem and hasText(option)).fetchSemanticsNode()) }

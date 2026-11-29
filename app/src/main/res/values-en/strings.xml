@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings">Settings</string>
+    <string name="open_settings_page">Open %1$s</string>
     <string name="back_to_library">Back to library</string>
     <string name="appearance">Appearance</string>
     <string name="app_theme">App theme</string>
@@ -117,6 +118,7 @@
     <string name="write_diagnostic_logs">Write diagnostic logs</string>
     <string name="write_diagnostic_logs_hint">Log device information, app status, and errors.</string>
     <string name="log_directory">Log folder</string>
+    <string name="choose_log_directory">Choose log folder</string>
     <string name="log_default_directory">Default: app-specific logs/ folder</string>
     <string name="restore_default_directory">Restore default folder</string>
     <string name="view_logs">View logs</string>
@@ -286,7 +288,7 @@
     <string name="pause_video">Pause video</string>
     <string name="play_video">Play video</string>
     <string name="video_playback_progress">Video playback position</string>
-    <string name="video_speed">Playback speed</string>
+    <string name="choose_video_speed">Choose playback speed</string>
     <string name="lock_video_speed">Lock playback speed</string>
     <string name="unlock_video_speed">Unlock playback speed</string>
     <string name="video_speed_locked">Playback speed locked</string>

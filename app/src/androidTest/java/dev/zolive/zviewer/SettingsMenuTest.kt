@@ -43,7 +43,9 @@ class SettingsMenuTest {
     @Before fun launchSettings() {
         context.getSharedPreferences("zviewer", Context.MODE_PRIVATE).edit().clear().commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        rule.onNodeWithContentDescription("设置").performClick()
+        val settings = rule.onNodeWithContentDescription("设置")
+        assertEquals("打开设置", settings.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        settings.performClick()
     }
 
     @After fun close() {
@@ -69,10 +71,20 @@ class SettingsMenuTest {
         )
         val positions = sections.map { (section, _) -> setting(section).fetchSemanticsNode().boundsInRoot.top }
         assertTrue(positions.zipWithNext().all { (above, below) -> above < below })
+        val actions = mapOf(
+            "书库与存储" to ("书库目录" to "选择书库目录"),
+            "诊断" to ("日志目录" to "选择日志目录"),
+            "应用" to ("关于 ZViewer" to "打开关于 ZViewer"),
+        )
         sections.forEach { (section, firstControl) ->
-            setting(section).performScrollTo().performClick()
+            val entry = setting(section).performScrollTo()
+            assertEquals("打开$section", entry.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+            entry.performClick()
             rule.onNodeWithText(section).assertIsDisplayed()
             setting(firstControl).performScrollTo().assertIsDisplayed()
+            actions[section]?.let { (title, action) ->
+                assertEquals(action, setting(title).fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+            }
             rule.onNodeWithContentDescription("返回设置").performClick()
             setting(section).assertIsDisplayed()
         }
@@ -382,6 +394,7 @@ class SettingsMenuTest {
 
         hapticsLink.performClick()
         rule.onNodeWithContentDescription("全部选项").assertDoesNotExist()
+        assertEquals("打开确认与开启", setting("确认与开启").fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         setting("确认与开启").performClick()
         val favorite = setting("添加收藏")
         master.assert(hasText("关闭后，以下触感效果不可用。")).assertIsOn()
