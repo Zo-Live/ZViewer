@@ -505,7 +505,7 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
     }
     SettingsImportDialog(model)
     if (state.error != null) {
-        AppAlertDialog(onDismissRequest = model::dismissError, icon = { Icon(painterResource(R.drawable.ic_symbol_info), null) },
+        AppAlertDialog(onDismissRequest = model::dismissError, icon = { Icon(painterResource(R.drawable.ic_symbol_error), null) },
             title = { Text(stringResource(R.string.read_error_title)) }, text = { Text(state.error) },
             confirmButton = { TextButton(onClick = model::dismissError) { Text(stringResource(R.string.ok)) } },
             dismissButton = { TextButton(onClick = { model.dismissError(); chooseLibrary() }) { Text(stringResource(R.string.choose_library)) } })
