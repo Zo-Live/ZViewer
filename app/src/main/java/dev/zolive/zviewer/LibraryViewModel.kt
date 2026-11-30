@@ -54,7 +54,7 @@ data class LibraryState(
     val opening: String? = null,
     val session: BookSession? = null,
     val initialPage: Int = 0,
-    internal val waitingForVideoEntry: Boolean = false,
+    internal val waitingForReaderEntry: Boolean = false,
     val settings: ReaderSettings = ReaderSettings(),
     val favorites: Set<String> = emptySet(),
     val progress: Map<String, ReadingProgress> = emptyMap(),
@@ -352,7 +352,7 @@ class LibraryViewModel(
                     val previous = mutable.value.session
                     store.saveProgress(session, page)
                     mutable.update {
-                        it.copy(session = session, initialPage = page, waitingForVideoEntry = session.pages[page].isVideo,
+                        it.copy(session = session, initialPage = page, waitingForReaderEntry = true,
                             opening = null, openingRequest = null)
                     }
                     previous?.let(::releaseSession)
@@ -386,14 +386,14 @@ class LibraryViewModel(
         if (session != null && current.settings.resetProgressOnClose) {
             store.saveProgress(session.book.id, 0, session.pages.size)
         }
-        mutable.update { it.copy(session = null, waitingForVideoEntry = false) }
+        mutable.update { it.copy(session = null, waitingForReaderEntry = false) }
         refreshProgress()
         if (session != null) releaseSession(session)
         else viewModelScope.launch { repository.trimCache() }
     }
 
-    internal fun finishVideoEntry(session: BookSession) {
-        mutable.update { if (it.session === session) it.copy(waitingForVideoEntry = false) else it }
+    internal fun finishReaderEntry(session: BookSession) {
+        mutable.update { if (it.session === session) it.copy(waitingForReaderEntry = false) else it }
     }
 
     private fun releaseSession(session: BookSession) {

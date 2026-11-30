@@ -119,7 +119,8 @@ class NavigationInteractionTest {
         launch()
         rule.onNodeWithText(book.title).performClick()
         rule.waitUntil(15_000) {
-            rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty() &&
+                rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
         }
         rule.waitForIdle()
         pressVolumeDown(1)
@@ -127,7 +128,8 @@ class NavigationInteractionTest {
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.onNode(hasText(book.title) and hasText("1 / 3 页")).assertIsDisplayed().performClick()
         rule.waitUntil(15_000) {
-            rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty() &&
+                rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
         }
         rule.onNodeWithText("1 / 3 页").assertIsDisplayed()
     }
@@ -143,11 +145,12 @@ class NavigationInteractionTest {
         rule.mainClock.autoAdvance = false
         try {
             rule.onNodeWithContentDescription("继续阅读").performSemanticsAction(SemanticsActions.OnClick)
-            rule.waitUntil(10_000) { model.state.value.session?.book?.id == book.id }
+            waitForReaderFade(model)
             rule.mainClock.advanceTimeBy(80)
-            rule.onNodeWithTag("library-screen").assertExists()
-            rule.mainClock.advanceTimeBy(176)
+            rule.onNodeWithTag("reader-entry-canvas").assertExists()
             rule.onNodeWithTag("library-screen").assertDoesNotExist()
+            rule.mainClock.advanceTimeBy(176)
+            rule.onNodeWithTag("reader-entry-canvas").assertDoesNotExist()
         } finally {
             rule.mainClock.autoAdvance = true
         }
@@ -155,29 +158,40 @@ class NavigationInteractionTest {
         rule.onNodeWithContentDescription("继续阅读").assertIsDisplayed()
     }
 
-    @Test fun openingFromCoverAndReturningKeepTheLibraryBehindTheReaderDuringTheFade() {
+    @Test fun openingFromCoverFadesOverTheCanvasAndReturningFadesOverTheLibrary() {
         launch()
         lateinit var model: LibraryViewModel
         scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
         val library = rule.onNodeWithTag("library-screen")
+        val canvas = rule.onNodeWithTag("reader-entry-canvas")
         rule.mainClock.autoAdvance = false
         try {
             rule.onNodeWithContentDescription(book.title).performClick()
-            rule.waitUntil(10_000) { model.state.value.session?.book?.id == book.id }
+            waitForReaderFade(model)
             rule.mainClock.advanceTimeBy(120)
-            library.assertExists()
-            rule.mainClock.advanceTimeBy(240)
+            canvas.assertExists()
             library.assertDoesNotExist()
+            rule.mainClock.advanceTimeBy(240)
+            canvas.assertDoesNotExist()
 
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             rule.mainClock.advanceTimeBy(120)
             library.assertExists()
+            canvas.assertDoesNotExist()
             assertEquals(book.id, model.state.value.session?.book?.id)
             rule.mainClock.advanceTimeBy(240)
             rule.waitUntil(5_000) { model.state.value.session == null }
             library.assertExists()
         } finally {
             rule.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun waitForReaderFade(model: LibraryViewModel) {
+        rule.waitUntil(10_000) {
+            rule.mainClock.advanceTimeByFrame()
+            val state = model.state.value
+            state.session?.book?.id == book.id && !state.waitingForReaderEntry
         }
     }
 
@@ -219,7 +233,7 @@ class NavigationInteractionTest {
         }
     }
 
-    @Test fun openingVideoKeepsTheLibraryUntilTheFirstFrame() {
+    @Test fun openingVideoShowsTheCanvasWhilePreparingTheFirstFrame() {
         val authority = "dev.zolive.zviewer.test.documents"
         val tree = DocumentsContract.buildTreeDocumentUri(authority, "root/formats")
         val folderId = "root/formats/video-folder"
@@ -234,10 +248,11 @@ class NavigationInteractionTest {
             rule.waitUntil(5_000) {
                 resolver.call(authority, "enteredOpen", firstVideoId, null)?.getBoolean("entered") == true
             }
-            rule.onNodeWithTag("library-screen").assertIsDisplayed()
+            val canvas = rule.onNodeWithTag("reader-entry-canvas")
+            canvas.assertIsDisplayed()
             resolver.call(authority, "releaseOpen", firstVideoId, null)
             rule.waitUntil(10_000) {
-                rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
+                rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty()
             }
         } finally {
             resolver.call(authority, "releaseOpen", firstVideoId, null)
@@ -295,7 +310,7 @@ class NavigationInteractionTest {
         }
         rule.waitUntil(15_000) {
             model.state.value.session?.book == book &&
-                rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
+                rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty()
         }
     }
 

@@ -125,7 +125,7 @@ private fun LazyListLayoutInfo.centerItem(): Int? {
 fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSettings, repository: BookRepository,
     onSettings: (ReaderSettings) -> Unit, onProgress: (Int) -> Unit,
     videoPosition: (Int) -> Long = { 0L }, onVideoProgress: (Int, Long) -> Unit = { _, _ -> }, onBack: () -> Unit,
-    visible: Boolean = true, closing: Boolean = false, onVideoEntryReady: () -> Unit = {},
+    visible: Boolean = true, closing: Boolean = false, onEntryReady: () -> Unit = {},
     readerFitExpanded: Boolean = false, onReaderFitExpanded: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val pagingSpeed = settings.animationSpeedFor(AnimationEffect.ReaderPaging)
@@ -571,6 +571,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                             zoomAction = zoomAction, initialRatio = ratios[index], onRatio = { ratios[index] = it },
                             loadEnabled = priorityPage == index || normalPageLoading && (initialImageLoaded || videoBook || first),
                             onLoaded = { onInitialImageLoaded(); loadedItems[item] = Unit }, pdfPages = pdfPages,
+                            onEntryReady = onEntryReady.takeIf { !visible && settled && first },
                             waitingForPreview = previewPage == index && settled && displayed,
                             onPreviewReady = onPreviewReady, preview = continuousPreviews[index],
                             onTap = { controls = !controls }, clipPage = true)
@@ -619,7 +620,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                                 active, allowPlayback = visible && !closing && !scrubbing, settings, foreground, background,
                                 videoPosition, onVideoProgress,
                                 if (zoomItem == ReaderItem(item, 0)) zoomSequence else 0, zoomAction,
-                                previewPage, onPreviewReady, onEntryReady = if (visible) null else onVideoEntryReady,
+                                previewPage, onPreviewReady, onEntryReady = if (visible) null else onEntryReady,
                                 onTap = { controls = !controls }, onEnded = onVideoEnded)
                         }
                         else -> {
@@ -630,6 +631,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                                 zoomAction = zoomAction, loadEnabled = priorityPage == index ||
                                     normalPageLoading && (initialImageLoaded || videoBook || current),
                                 onLoaded = onInitialImageLoaded, pdfPages = pdfPages,
+                                onEntryReady = onEntryReady.takeIf { !visible && current },
                                 waitingForPreview = previewPage == index && current, onPreviewReady = onPreviewReady,
                                 onTap = { controls = !controls }, clipPage = videoBook || settings.pagedImageFit != PagedImageFit.Screen)
                         }
@@ -997,7 +999,7 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
     viewport: IntSize, currentImage: CurrentReaderImage, retainImage: Boolean, active: Boolean,
     foreground: Color, zoomSequence: Int, zoomAction: Int, initialRatio: Float? = null,
     onRatio: (Float) -> Unit = {}, loadEnabled: Boolean = true, onLoaded: () -> Unit = {},
-    pdfPages: SnapshotStateMap<Int, Result<Bitmap>>? = null,
+    pdfPages: SnapshotStateMap<Int, Result<Bitmap>>? = null, onEntryReady: (() -> Unit)? = null,
     waitingForPreview: Boolean, onPreviewReady: (Int) -> Unit, preview: ReaderPagePreview? = null, onTap: () -> Unit,
     clipPage: Boolean) {
     if (pdfPages != null) {
@@ -1005,10 +1007,11 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
         val resources = LocalContext.current.resources
         val image = remember(bitmap, resources) { bitmap?.let { BitmapDrawable(resources, it) } }
         val loaded = pdfPages[index] != null
-        LaunchedEffect(loaded, waitingForPreview) {
+        LaunchedEffect(loaded, waitingForPreview, onEntryReady != null) {
             if (loaded) {
                 onLoaded()
                 if (waitingForPreview) onPreviewReady(index)
+                onEntryReady?.invoke()
             }
         }
         ReaderPageContent(index, image, pdfPages[index]?.isFailure == true, settings, viewport, active,
@@ -1046,10 +1049,11 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
         ReaderPagePreview(index, retained.toBitmap(frameWidth, frameHeight))
     } else null
     val loaded = drawable != null || failure
-    LaunchedEffect(loaded, waitingForPreview) {
+    LaunchedEffect(loaded, waitingForPreview, onEntryReady != null) {
         if (loaded) {
             onLoaded()
             if (waitingForPreview) onPreviewReady(index)
+            onEntryReady?.invoke()
         }
     }
     ReaderPageContent(index, drawable, failure, settings, viewport, active, foreground, zoomSequence, zoomAction,
