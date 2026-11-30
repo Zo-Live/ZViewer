@@ -220,7 +220,9 @@ class SettingsMenuTest {
         page.assertDoesNotExist()
         filter.assertDoesNotExist()
         val fileType = setting("显示文件类型").fetchSemanticsNode().boundsInRoot
-        val resumeRow = resumeReading.assertIsOff().fetchSemanticsNode().boundsInRoot
+        val resumeRow = resumeReading.assertIsOff()
+            .assert(hasText("移除后台时若已清除阅读记录，下次启动将打开首选启动页。"))
+            .fetchSemanticsNode().boundsInRoot
         assertEquals(startupPage.fetchSemanticsNode().boundsInRoot.bottom, resumeRow.top, 1f)
         assertEquals(resumeRow.bottom, fileType.top, 1f)
         resumeReading.performClick().assertIsOn()

@@ -96,6 +96,7 @@
     <string name="startup_page">Page</string>
     <string name="startup_filter">Filter</string>
     <string name="resume_reading_on_startup">Continue reading on startup</string>
+    <string name="resume_reading_on_startup_hint">If reading history is cleared when the app is removed from Recents, the preferred start page opens next time.</string>
     <string name="reading">Reading</string>
     <string name="library_and_storage">Library and storage</string>
     <string name="library_directory">Library folder</string>

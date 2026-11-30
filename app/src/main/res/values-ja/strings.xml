@@ -96,6 +96,7 @@
     <string name="startup_page">ページ</string>
     <string name="startup_filter">絞り込み</string>
     <string name="resume_reading_on_startup">起動時に続きから読む</string>
+    <string name="resume_reading_on_startup_hint">最近使ったアプリから削除した際に閲覧履歴が消去された場合、次回の起動時は設定したページを表示します。</string>
     <string name="reading">閲覧</string>
     <string name="library_and_storage">ライブラリとストレージ</string>
     <string name="library_directory">ライブラリフォルダー</string>

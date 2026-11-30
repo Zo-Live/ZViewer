@@ -96,6 +96,7 @@
     <string name="startup_page">頁面</string>
     <string name="startup_filter">篩選條件</string>
     <string name="resume_reading_on_startup">啟動即繼續閱讀</string>
+    <string name="resume_reading_on_startup_hint">從最近使用的應用程式移除時若已清除閱讀記錄，下次啟動將開啟首選啟動頁。</string>
     <string name="reading">閱讀</string>
     <string name="library_and_storage">書庫與儲存空間</string>
     <string name="library_directory">書庫資料夾</string>

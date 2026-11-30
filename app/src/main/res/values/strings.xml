@@ -96,6 +96,7 @@
     <string name="startup_page">页面</string>
     <string name="startup_filter">筛选条件</string>
     <string name="resume_reading_on_startup">启动即继续阅读</string>
+    <string name="resume_reading_on_startup_hint">移除后台时若已清除阅读记录，下次启动将打开首选启动页。</string>
     <string name="reading">阅读</string>
     <string name="library_and_storage">书库与存储</string>
     <string name="library_directory">书库目录</string>
