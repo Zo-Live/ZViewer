@@ -199,7 +199,12 @@ class NavigationInteractionTest {
                     resolver.call(authority, "enteredOpen", document, null)?.getBoolean("entered") == true
             }
             rule.mainClock.advanceTimeBy(480)
-            rule.onNodeWithText("准备阅读").assertIsDisplayed()
+            val title = rule.onNodeWithText("准备阅读").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+            val indicator = rule.onNode(SemanticsMatcher.expectValue(
+                SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate,
+            )).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+            assertEquals(title.center.x, indicator.center.x, 1f)
+            assertTrue(indicator.bottom < title.top)
             assertNull(model.state.value.session)
             resolver.call(authority, "releaseOpen", document, null)
 

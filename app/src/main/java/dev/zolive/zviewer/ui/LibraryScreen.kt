@@ -526,7 +526,9 @@ private fun OpeningDialog(message: String, onDismiss: () -> Unit) {
                 tonalElevation = AlertDialogDefaults.TonalElevation,
             ) {
                 Column(Modifier.padding(24.dp)) {
-                    AppCircularProgressIndicator(Modifier.size(36.dp).align(Alignment.CenterHorizontally))
+                    Box(Modifier.align(Alignment.CenterHorizontally)) {
+                        AppCircularProgressIndicator(Modifier.size(36.dp))
+                    }
                     Text(title, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp),
                         color = AlertDialogDefaults.titleContentColor, style = MaterialTheme.typography.headlineSmall)
                     Text(message, Modifier.padding(top = 16.dp), color = AlertDialogDefaults.textContentColor,
