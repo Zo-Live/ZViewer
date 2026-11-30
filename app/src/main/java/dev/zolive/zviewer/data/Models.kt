@@ -122,6 +122,7 @@ data class ReaderSettings(
     val disabledHaptics: Set<HapticEvent> = emptySet(),
     val verificationFollowsTheme: Boolean = true,
     val showPageNumber: Boolean = true,
+    val readerFade: Boolean = true,
     val startupPage: LibraryTab = LibraryTab.Library,
     val startupFilter: LibraryFilter = LibraryFilter.All,
     val resumeReadingOnStartup: Boolean = false,

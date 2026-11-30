@@ -66,10 +66,15 @@ internal fun InteractionSettingsScreen(
                     onSettings(settings.copy(disabledAnimationCategories = settings.disabledAnimationCategories.withEnabled(category, it)))
                 }
                 AnimationEffect.entries.filter { it.category == category }.forEach { effect ->
+                    val available = effect != AnimationEffect.ReaderEntry || settings.readerFade
                     PreferenceSwitch(
                         title = stringResource(effect.title),
+                        subtitle = if (available) null else stringResource(
+                            R.string.motion_reader_entry_requires_fade,
+                            stringResource(R.string.reading), stringResource(R.string.reader_fade),
+                        ),
                         checked = effect !in settings.disabledAnimations,
-                        enabled = enabled,
+                        enabled = enabled && available,
                         preserveAnimationComposition = effect == AnimationEffect.Switch,
                     ) {
                         onSettings(settings.copy(disabledAnimations = settings.disabledAnimations.withEnabled(effect, it)))

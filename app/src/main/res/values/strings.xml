@@ -201,6 +201,9 @@
     <string name="reader_dark_hint">关闭后使用浅色画布，与应用主题独立。</string>
     <string name="reader_rtl">从右向左翻页</string>
     <string name="horizontal_video_seek">左右滑动调整视频进度</string>
+    <string name="reader_fade">淡入淡出</string>
+    <string name="reader_fade_hint">打开漫画时淡入，关闭漫画时淡出。</string>
+    <string name="motion_reader_entry_requires_fade">开启「%1$s - %2$s」后可用</string>
     <string name="show_page_number">右下角显示页码</string>
     <string name="keep_screen_on">阅读时屏幕常亮</string>
     <string name="volume_key_paging">使用音量键翻页</string>

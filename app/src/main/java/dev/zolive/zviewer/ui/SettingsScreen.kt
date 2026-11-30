@@ -986,6 +986,11 @@ internal fun ReaderPreferences(
         checked = settings.rightToLeft,
         enabled = !settings.vertical,
     ) { onSettings(settings.copy(rightToLeft = it)) }
+    PreferenceSwitch(
+        title = stringResource(R.string.reader_fade),
+        subtitle = stringResource(R.string.reader_fade_hint),
+        checked = settings.readerFade,
+    ) { onSettings(settings.copy(readerFade = it)) }
     PreferenceSwitch(stringResource(R.string.show_page_number), checked = settings.showPageNumber) {
         onSettings(settings.copy(showPageNumber = it))
     }

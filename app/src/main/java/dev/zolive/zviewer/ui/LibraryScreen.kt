@@ -224,17 +224,23 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
         continueMotion = null
     }
     val readerDuration = animationSpeed(AnimationEffect.ReaderEntry).duration(300)
+    val readerFade = state.settings.readerFade
     var readerClosing by rememberSaveable(session?.book?.id) { mutableStateOf(false) }
     val readerOpacity = remember(session) { Animatable(if (waitingForReader) 0f else 1f) }
-    val readerEntering by remember(readerOpacity) { derivedStateOf { readerOpacity.value < 1f } }
-    LaunchedEffect(session, waitingForReader, readerClosing) {
+    val readerTransparent by remember(readerOpacity) { derivedStateOf { readerOpacity.value < 1f } }
+    val readerEntering = readerFade && readerTransparent
+    LaunchedEffect(session, waitingForReader, readerClosing, readerFade) {
         if (session == null || waitingForReader) return@LaunchedEffect
         if (readerClosing) {
-            val remaining = (readerDuration * readerOpacity.value).roundToInt()
-            readerOpacity.animateTo(0f, tween(remaining, easing = LinearEasing))
+            if (readerFade) {
+                val remaining = (readerDuration * readerOpacity.value).roundToInt()
+                readerOpacity.animateTo(0f, tween(remaining, easing = LinearEasing))
+            }
             if (model.state.value.session === session) model.closeBook()
-        } else {
+        } else if (readerFade) {
             readerOpacity.animateTo(1f, tween(readerDuration, easing = LinearEasing))
+        } else {
+            readerOpacity.snapTo(1f)
         }
     }
     var showOpening by remember(openingRequest) { mutableStateOf(false) }
@@ -346,13 +352,13 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
             if (session != null) {
                 key(session) {
                     Box(Modifier.zIndex(if (waitingForReader) 0f else 2f).graphicsLayer {
-                        alpha = readerOpacity.value
+                        alpha = if (readerFade) readerOpacity.value else 1f
                     }) {
                         ReaderScreen(session, state.initialPage, state.settings,
                             model.repository, model::settings, { index -> model.saveProgress(session, index) },
                             { index -> model.videoPosition(session, index) },
                             { index, position -> model.saveVideoProgress(session, index, position) },
-                            onBack = { readerClosing = true },
+                            onBack = { if (readerFade) readerClosing = true else model.closeBook() },
                             visible = !waitingForReader,
                             closing = readerClosing,
                             onEntryReady = if (waitingForReader) ({ model.finishReaderEntry(session) }) else null,

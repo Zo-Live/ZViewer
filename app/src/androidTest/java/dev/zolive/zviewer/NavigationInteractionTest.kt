@@ -150,6 +150,36 @@ class NavigationInteractionTest {
         verifySlowArchiveEntry(AnimationSpeed.Enhanced, fromContinue = true)
     }
 
+    @Test fun disablingReaderFadeShowsTheReadyPageAndClosesImmediately() {
+        store.saveSettings(store.settings().copy(readerFade = false, paged = true))
+        launch()
+        lateinit var model: LibraryViewModel
+        scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
+        val library = rule.onNodeWithTag("library-screen")
+        rule.mainClock.autoAdvance = false
+        try {
+            for (entry in listOf(book.title, "继续阅读")) {
+                rule.onNodeWithContentDescription(entry).performSemanticsAction(SemanticsActions.OnClick)
+                rule.waitUntil(10_000) {
+                    rule.mainClock.advanceTimeByFrame()
+                    model.state.value.session?.book?.id == book.id && !model.state.value.waitingForReaderEntry
+                }
+                rule.mainClock.advanceTimeByFrame()
+                library.assertDoesNotExist()
+                scenario.onActivity { activity ->
+                    assertTrue((activity.window.decorView as ViewGroup).descendants.filterIsInstance<ZoomImageView>()
+                        .any { it.contentDescription?.startsWith("第 1 页") == true && it.drawable != null })
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    assertNull(model.state.value.session)
+                }
+                rule.mainClock.advanceTimeByFrame()
+                library.assertIsDisplayed()
+            }
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
     private fun verifySlowArchiveEntry(speed: AnimationSpeed, fromContinue: Boolean) {
         store.saveSettings(store.settings().copy(animationSpeed = speed, paged = true))
         assertTrue(File(context.cacheDir, "books/${book.cacheKey}").deleteRecursively())

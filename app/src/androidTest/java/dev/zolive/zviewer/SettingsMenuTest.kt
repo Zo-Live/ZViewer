@@ -494,6 +494,65 @@ class SettingsMenuTest {
         awaitSetting("语言", "简体中文")
     }
 
+    @Test fun readerFadeControlsAvailabilityAndPreservesTheSpeedChoice() {
+        setting("偏好").performClick()
+        setting("动画速度").performClick()
+        option("增强").performClick()
+        rule.onNodeWithContentDescription("返回设置").performClick()
+
+        val fade = setting("淡入淡出")
+        val hint = rule.onNodeWithText("开启「阅读 - 淡入淡出」后可用")
+        val transition = setting("进出阅读器")
+        fun openTransitionSettings() {
+            setting("偏好").performClick()
+            setting("动画设置").performClick()
+            setting("页面切换").performClick()
+        }
+        fun returnToSettings() {
+            rule.onNodeWithContentDescription("返回动画设置").performClick()
+            rule.onNodeWithContentDescription("返回偏好").performClick()
+            rule.onNodeWithContentDescription("返回设置").performClick()
+        }
+
+        setting("阅读").performClick()
+        fade.performScrollTo().assertIsOn().assert(hasText("打开漫画时淡入，关闭漫画时淡出。"))
+        val fadeBounds = fade.fetchSemanticsNode().boundsInRoot
+        val pageNumberBounds = setting("右下角显示页码").fetchSemanticsNode().boundsInRoot
+        assertEquals(fadeBounds.bottom, pageNumberBounds.top, 1f)
+        fade.performClick().assertIsOff()
+        scenario.recreate()
+        fade.assertIsOff()
+        assertFalse(store.settings().readerFade)
+        rule.onNodeWithContentDescription("返回设置").performClick()
+
+        openTransitionSettings()
+        transition.assertIsNotEnabled().assertIsOn()
+        hint.assertIsDisplayed()
+        returnToSettings()
+        setting("阅读").performClick()
+        fade.performScrollTo().performClick().assertIsOn()
+        rule.onNodeWithContentDescription("返回设置").performClick()
+
+        openTransitionSettings()
+        transition.assertIsEnabled().assertIsOn()
+        hint.assertDoesNotExist()
+        transition.performClick().assertIsOff()
+        returnToSettings()
+        setting("阅读").performClick()
+        fade.performScrollTo().performClick().assertIsOff()
+        rule.onNodeWithContentDescription("返回设置").performClick()
+        openTransitionSettings()
+        transition.assertIsNotEnabled().assertIsOff()
+        hint.assertIsDisplayed()
+        returnToSettings()
+        setting("阅读").performClick()
+        fade.performScrollTo().performClick().assertIsOn()
+        rule.onNodeWithContentDescription("返回设置").performClick()
+        openTransitionSettings()
+        transition.assertIsEnabled().assertIsOff()
+        hint.assertDoesNotExist()
+    }
+
     @Test fun readingSettingsFollowDirectionIndependentlyOfMode() {
         setting("阅读").performClick()
         val mode = setting("翻页模式").assert(hasText("连续"))
