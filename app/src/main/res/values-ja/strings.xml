@@ -44,7 +44,7 @@
     <string name="back_to_animation_settings">アニメーション設定に戻る</string>
     <string name="back_to_haptic_settings">触覚フィードバック設定に戻る</string>
     <string name="motion_app_navigation">アプリ画面の切り替え</string>
-    <string name="motion_reader_entry">リーダーを開く</string>
+    <string name="motion_reader_entry">リーダーの表示と終了</string>
     <string name="motion_icons">アイコンのアニメーション</string>
     <string name="feedback_switch_on">スイッチをオンにする</string>
     <string name="feedback_switch_off">スイッチをオフにする</string>

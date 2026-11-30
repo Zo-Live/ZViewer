@@ -44,7 +44,7 @@
     <string name="back_to_animation_settings">返回動畫設定</string>
     <string name="back_to_haptic_settings">返回觸覺回饋設定</string>
     <string name="motion_app_navigation">應用程式頁面切換</string>
-    <string name="motion_reader_entry">開啟閱讀器</string>
+    <string name="motion_reader_entry">進出閱讀器</string>
     <string name="motion_icons">圖示動畫</string>
     <string name="feedback_switch_on">開啟開關</string>
     <string name="feedback_switch_off">關閉開關</string>

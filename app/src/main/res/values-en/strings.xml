@@ -44,7 +44,7 @@
     <string name="back_to_animation_settings">Back to animation settings</string>
     <string name="back_to_haptic_settings">Back to haptic settings</string>
     <string name="motion_app_navigation">App page transitions</string>
-    <string name="motion_reader_entry">Opening the reader</string>
+    <string name="motion_reader_entry">Entering and exiting the reader</string>
     <string name="motion_icons">Icon animations</string>
     <string name="feedback_switch_on">Turning switches on</string>
     <string name="feedback_switch_off">Turning switches off</string>

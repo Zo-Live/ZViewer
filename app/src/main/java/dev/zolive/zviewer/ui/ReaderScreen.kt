@@ -125,7 +125,7 @@ private fun LazyListLayoutInfo.centerItem(): Int? {
 fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSettings, repository: BookRepository,
     onSettings: (ReaderSettings) -> Unit, onProgress: (Int) -> Unit,
     videoPosition: (Int) -> Long = { 0L }, onVideoProgress: (Int, Long) -> Unit = { _, _ -> }, onBack: () -> Unit,
-    visible: Boolean = true, onVideoEntryReady: () -> Unit = {},
+    visible: Boolean = true, closing: Boolean = false, onVideoEntryReady: () -> Unit = {},
     readerFitExpanded: Boolean = false, onReaderFitExpanded: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val pagingSpeed = settings.animationSpeedFor(AnimationEffect.ReaderPaging)
@@ -331,7 +331,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
             "loop=${settings.loopMode} preview=${settings.videoPreview}")
     }
 
-    PredictiveBackHandler(enabled = visible && !preferences && !jumpDialog) { events ->
+    PredictiveBackHandler(enabled = visible && !closing && !preferences && !jumpDialog) { events ->
         try {
             events.collect { backProgress = it.progress }
             onProgress(currentPage)
@@ -518,9 +518,9 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
             jump(origin + direction, step = direction)
         }
     }
-    DisposableEffect(activity, active, visible, settings.volumeKeyPaging, preferences, jumpDialog) {
+    DisposableEffect(activity, active, visible, closing, settings.volumeKeyPaging, preferences, jumpDialog) {
         val mainActivity = activity as? MainActivity
-        if (visible && active && settings.volumeKeyPaging && !preferences && !jumpDialog) {
+        if (visible && !closing && active && settings.volumeKeyPaging && !preferences && !jumpDialog) {
             mainActivity?.onVolumePage = { volumePage(it) }
         }
         onDispose { mainActivity?.onVolumePage = null }
@@ -531,7 +531,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
             settledMediaItem?.let { videoPool?.get(it) } ?: pageSliderVideoState
         } else null
     val onVideoEnded: (VideoPlaybackState) -> Unit = onEnded@{ state ->
-        if (scrubbing) return@onEnded
+        if (scrubbing || closing) return@onEnded
         DiagnosticLog.log("Reader", "视频播放结束 index=${state.index} scrolling=${pagerState.isScrollInProgress} page=$currentPage")
         if (pagerState.isScrollInProgress || runScroll?.transitioning == true) {
             // 切换尚未完成时当前视频播完就循环播放，而不是停在结尾等待下一次手势。
@@ -542,7 +542,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
     }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-        .then(if (visible) Modifier else Modifier.semantics { hideFromAccessibility() })) {
+        .then(if (visible && !closing) Modifier else Modifier.semantics { hideFromAccessibility() })) {
         Box(Modifier.fillMaxSize().onSizeChanged { measuredViewport = it }.graphicsLayer {
             translationX = size.width * backProgress * .24f
             scaleX = 1f - backProgress * .08f
@@ -616,7 +616,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                         videoPool != null && session.pages[index].isVideo -> {
                             ReaderVideoPage(mediaItem(item, index), session, settled = settledItem == item,
                                 neighbor = abs(item - settledItem) <= 1, repository, videoPool, videoCovers,
-                                active, allowPlayback = visible && !scrubbing, settings, foreground, background,
+                                active, allowPlayback = visible && !closing && !scrubbing, settings, foreground, background,
                                 videoPosition, onVideoProgress,
                                 if (zoomItem == ReaderItem(item, 0)) zoomSequence else 0, zoomAction,
                                 previewPage, onPreviewReady, onEntryReady = if (visible) null else onVideoEntryReady,

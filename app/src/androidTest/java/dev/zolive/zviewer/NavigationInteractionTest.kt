@@ -155,6 +155,32 @@ class NavigationInteractionTest {
         rule.onNodeWithContentDescription("继续阅读").assertIsDisplayed()
     }
 
+    @Test fun openingFromCoverAndReturningKeepTheLibraryBehindTheReaderDuringTheFade() {
+        launch()
+        lateinit var model: LibraryViewModel
+        scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
+        val library = rule.onNodeWithTag("library-screen")
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.onNodeWithContentDescription(book.title).performClick()
+            rule.waitUntil(10_000) { model.state.value.session?.book?.id == book.id }
+            rule.mainClock.advanceTimeBy(120)
+            library.assertExists()
+            rule.mainClock.advanceTimeBy(240)
+            library.assertDoesNotExist()
+
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            rule.mainClock.advanceTimeBy(120)
+            library.assertExists()
+            assertEquals(book.id, model.state.value.session?.book?.id)
+            rule.mainClock.advanceTimeBy(240)
+            rule.waitUntil(5_000) { model.state.value.session == null }
+            library.assertExists()
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
     @Test fun cancelledOpenCannotClearTheReplacementRequest() {
         val first = book.copy(modified = book.modified + 1)
         val pdf = store.readLibrary().first { it.kind == "pdf" }
