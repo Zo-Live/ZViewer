@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +31,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +87,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineBreak
@@ -163,6 +169,8 @@ private class ContinueReadingMotion(val bookId: String) {
     val icon = Animatable(0f)
 }
 
+private const val OpeningDialogDelayMillis = 250L
+
 @Composable
 private fun Modifier.pageBackSwipe(
     onStart: () -> Unit,
@@ -215,7 +223,8 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
     val session = state.session
     val openingRequest = state.openingRequest
     val waitingForReader = state.waitingForReaderEntry
-    val preparingReader = openingRequest != null || waitingForReader
+    val preparingRequest = openingRequest ?: state.readerEntryRequest
+    val preparingReader = preparingRequest != null
     val iconSpec = iconAnimationSpec()
     var continueMotion by remember { mutableStateOf<ContinueReadingMotion?>(null) }
     LaunchedEffect(continueMotion) {
@@ -243,13 +252,29 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
             readerOpacity.snapTo(1f)
         }
     }
-    var showOpening by remember(openingRequest) { mutableStateOf(false) }
-    LaunchedEffect(openingRequest) {
-        if (openingRequest == null) return@LaunchedEffect
-        delay(250)
+    var showOpening by remember(preparingRequest) { mutableStateOf(false) }
+    LaunchedEffect(preparingRequest) {
+        if (preparingRequest == null) return@LaunchedEffect
+        delay(OpeningDialogDelayMillis)
         showOpening = true
     }
-    val openingMessage = openingRequest?.takeIf { showOpening }?.let { state.opening ?: it.message }
+    val preparingFirstScreen = openingRequest == null && waitingForReader
+    var showFirstScreenOpening by remember(preparingRequest) { mutableStateOf(false) }
+    LaunchedEffect(preparingRequest, preparingFirstScreen) {
+        if (!preparingFirstScreen) return@LaunchedEffect
+        if (showOpening) delay(OpeningDialogDelayMillis)
+        showFirstScreenOpening = true
+    }
+    val openingMessage = preparingRequest?.takeIf { showOpening }?.let {
+        if (preparingFirstScreen && showFirstScreenOpening) stringResource(R.string.opening_comic)
+        else state.opening ?: it.message
+    }
+    val firstReaderFramePending by remember(readerOpacity) { derivedStateOf { readerOpacity.value == 0f } }
+    var lastOpeningMessage by remember { mutableStateOf<String?>(null) }
+    val openingDialogMessage = openingMessage ?: lastOpeningMessage.takeIf {
+        session != null && preparingRequest == null && readerFade && !readerClosing && firstReaderFramePending
+    }
+    SideEffect { lastOpeningMessage = openingDialogMessage }
     val cancelOpen = {
         continueMotion = null
         if (openingRequest != null) model.cancelOpen()
@@ -353,7 +378,7 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
                 key(session) {
                     Box(Modifier.zIndex(if (waitingForReader) 0f else 2f).graphicsLayer {
                         alpha = if (readerFade) readerOpacity.value else 1f
-                    }) {
+                    }.then(if (openingDialogMessage != null) Modifier.semantics { hideFromAccessibility() } else Modifier)) {
                         ReaderScreen(session, state.initialPage, state.settings,
                             model.repository, model::settings, { index -> model.saveProgress(session, index) },
                             { index -> model.videoPosition(session, index) },
@@ -401,7 +426,8 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
                                     },
                                     onCancel = { finishBackGesture(showChild = true) },
                                 ) else Modifier)
-                            Box(layerModifier) {
+                            Box(layerModifier.then(if (openingDialogMessage != null)
+                                Modifier.semantics { hideFromAccessibility() } else Modifier)) {
                                 pageStates.SaveableStateProvider(layer.tag) {
                                     when (layer) {
                                         AppPage.Library -> LibraryScreen(state, model, active, continueMotion, settingsIcon,
@@ -463,14 +489,12 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
                     }
                 })
             }
-            BackHandler(enabled = preparingReader || readerClosing, onBack = cancelOpen)
+            BackHandler(enabled = preparingReader || readerClosing || openingDialogMessage != null, onBack = cancelOpen)
+            if (openingDialogMessage != null) {
+                OpeningDialog(openingDialogMessage, cancelOpen)
+            }
         }
         UpdateFeedback(state, model)
-    }
-    if (openingMessage != null) {
-        AppAlertDialog(onDismissRequest = cancelOpen, icon = { AppCircularProgressIndicator(Modifier.size(36.dp)) },
-            title = { Text(stringResource(R.string.opening_reader)) }, text = { Text(openingMessage) },
-            confirmButton = { TextButton(onClick = cancelOpen) { Text(stringResource(R.string.cancel)) } })
     }
     SettingsImportDialog(model)
     if (state.error != null) {
@@ -478,6 +502,41 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
             title = { Text(stringResource(R.string.read_error_title)) }, text = { Text(state.error) },
             confirmButton = { TextButton(onClick = model::dismissError) { Text(stringResource(R.string.ok)) } },
             dismissButton = { TextButton(onClick = { model.dismissError(); chooseLibrary() }) { Text(stringResource(R.string.choose_library)) } })
+    }
+}
+
+@Composable
+private fun OpeningDialog(message: String, onDismiss: () -> Unit) {
+    val title = stringResource(R.string.opening_reader)
+    val duration = animationSpeed(AnimationEffect.Dialog).duration(180)
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    Box(Modifier.fillMaxSize().zIndex(4f).background(Color.Black.copy(alpha = .6f)),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = onDismiss)
+            .clearAndSetSemantics {})
+        AnimatedVisibility(shown, enter = fadeIn(tween(duration)), exit = ExitTransition.None,
+            modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp)) {
+            Surface(
+                modifier = Modifier.widthIn(min = 280.dp, max = 360.dp).testTag("reader-opening-dialog")
+                    .semantics { paneTitle = title }
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
+                shape = AlertDialogDefaults.shape,
+                color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+            ) {
+                Column(Modifier.padding(24.dp)) {
+                    AppCircularProgressIndicator(Modifier.size(36.dp).align(Alignment.CenterHorizontally))
+                    Text(title, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp),
+                        color = AlertDialogDefaults.titleContentColor, style = MaterialTheme.typography.headlineSmall)
+                    Text(message, Modifier.padding(top = 16.dp), color = AlertDialogDefaults.textContentColor,
+                        style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(top = 24.dp)) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            }
+        }
     }
 }
 

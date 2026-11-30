@@ -205,6 +205,7 @@ class NavigationInteractionTest {
 
             rule.waitUntil(10_000) {
                 rule.mainClock.advanceTimeByFrame()
+                rule.onNodeWithText("正在打开漫画…").assertDoesNotExist()
                 model.state.value.session?.book?.id == book.id && !model.state.value.waitingForReaderEntry
             }
             assertReaderFadesIn(speed)
@@ -344,8 +345,11 @@ class NavigationInteractionTest {
             loadingDialog.assertIsDisplayed()
             rule.onNodeWithText("正在准备 PDF", substring = true).assertIsDisplayed()
             resolver.call(authority, "releaseOpen", secondId, null)
-            rule.waitUntil(10_000) { model.state.value.session?.book == second }
-            rule.mainClock.advanceTimeByFrame()
+            rule.waitUntil(10_000) {
+                rule.mainClock.advanceTimeByFrame()
+                model.state.value.session?.book == second && !model.state.value.waitingForReaderEntry
+            }
+            rule.mainClock.advanceTimeBy(112)
             loadingDialog.assertDoesNotExist()
         } finally {
             rule.mainClock.autoAdvance = true
@@ -357,26 +361,48 @@ class NavigationInteractionTest {
     @Test fun openingImagesKeepsTheLibraryUntilTheFirstPageLoads() {
         val authority = "dev.zolive.zviewer.test.documents"
         val folder = store.readLibrary().first { it.kind == "folder" }
-        val firstPageId = "${DocumentsContract.getDocumentId(Uri.parse(folder.uri))}/page1.jpg"
+        val folderId = DocumentsContract.getDocumentId(Uri.parse(folder.uri))
+        val firstPageId = "$folderId/page1.jpg"
         val resolver = context.contentResolver
         store.saveSettings(store.settings().copy(paged = true))
         launch()
         lateinit var model: LibraryViewModel
         scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
         val uncachedFolder = folder.copy(contentSignature = System.nanoTime().toString())
+        resolver.call(authority, "blockOpen", folderId, null)
         resolver.call(authority, "blockOpen", firstPageId, null)
+        val dialog = rule.onNodeWithTag("reader-opening-dialog")
+        val title = rule.onNodeWithText("准备阅读")
+        val preparingFolder = rule.onNodeWithText("正在打开《${folder.title}》…")
+        val openingComic = rule.onNodeWithText("正在打开漫画…")
+        rule.mainClock.autoAdvance = false
         try {
             scenario.onActivity { model.open(uncachedFolder) }
+            rule.waitUntil(5_000) { model.state.value.openingRequest != null }
+            rule.mainClock.advanceTimeBy(192)
+            title.assertDoesNotExist()
+            rule.mainClock.advanceTimeBy(112)
+            preparingFolder.assertIsDisplayed()
+            assertNull(model.state.value.session)
+            val dialogId = dialog.fetchSemanticsNode().id
+
+            resolver.call(authority, "releaseOpen", folderId, null)
             rule.waitUntil(5_000) {
+                rule.mainClock.advanceTimeByFrame()
                 model.state.value.waitingForReaderEntry &&
                     resolver.call(authority, "enteredOpen", firstPageId, null)?.getBoolean("entered") == true
             }
+            preparingFolder.assertIsDisplayed()
+            rule.mainClock.advanceTimeBy(320)
+            openingComic.assertIsDisplayed()
+            assertEquals(dialogId, dialog.fetchSemanticsNode().id)
             val library = rule.onNodeWithTag("library-screen")
             val progress = rule.onAllNodes(SemanticsMatcher.expectValue(
                 SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
             library.assertIsDisplayed()
 
             resolver.call(authority, "releaseOpen", firstPageId, null)
+            rule.mainClock.autoAdvance = true
             rule.waitUntil(10_000) {
                 !model.state.value.waitingForReaderEntry &&
                     rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
@@ -389,6 +415,7 @@ class NavigationInteractionTest {
             rule.onNodeWithText("准备阅读").assertDoesNotExist()
         } finally {
             rule.mainClock.autoAdvance = true
+            resolver.call(authority, "releaseOpen", folderId, null)
             resolver.call(authority, "releaseOpen", firstPageId, null)
         }
     }
@@ -416,12 +443,11 @@ class NavigationInteractionTest {
             rule.mainClock.advanceTimeBy(3_200)
             assertTrue(model.state.value.waitingForReaderEntry)
             rule.onNodeWithTag("library-screen").assertIsDisplayed()
+            rule.onNodeWithText("正在打开漫画…").assertIsDisplayed()
+            rule.onNodeWithText("取消").performClick()
+            rule.waitUntil(5_000) { model.state.value.session == null }
             rule.onNodeWithText("准备阅读").assertDoesNotExist()
-            resolver.call(authority, "releaseOpen", firstVideoId, null)
-            rule.waitUntil(10_000) {
-                !model.state.value.waitingForReaderEntry &&
-                    rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
-            }
+            rule.onNodeWithTag("library-screen").assertIsDisplayed()
         } finally {
             resolver.call(authority, "releaseOpen", firstVideoId, null)
         }

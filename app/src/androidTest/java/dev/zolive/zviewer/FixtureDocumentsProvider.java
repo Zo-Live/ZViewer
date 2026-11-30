@@ -127,6 +127,7 @@ public class FixtureDocumentsProvider extends ContentProvider {
 
     public Cursor queryChildDocuments(String parentDocumentId, String[] projection, String sortOrder) throws FileNotFoundException {
         if (parentDocumentId.equals(failingChildren)) throw new FileNotFoundException("模拟目录暂时不可用");
+        awaitOpen(parentDocumentId);
         MatrixCursor cursor = new MatrixCursor(projection != null ? projection : DOCUMENT_COLUMNS);
         File[] children = file(parentDocumentId).listFiles();
         if (children != null) for (File child : children) addDocument(cursor, parentDocumentId + "/" + child.getName());
@@ -170,8 +171,7 @@ public class FixtureDocumentsProvider extends ContentProvider {
         return result;
     }
 
-    @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        String documentId = DocumentsContract.getDocumentId(uri);
+    private void awaitOpen(String documentId) throws FileNotFoundException {
         CountDownLatch gate = openGates.get(documentId);
         if (gate != null) {
             CountDownLatch entered = enteredGates.get(documentId);
@@ -183,6 +183,11 @@ public class FixtureDocumentsProvider extends ContentProvider {
                 throw new FileNotFoundException(error.toString());
             }
         }
+    }
+
+    @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        String documentId = DocumentsContract.getDocumentId(uri);
+        awaitOpen(documentId);
         if ("true".equals(uri.getQueryParameter("pipe"))) {
             File source = file(DocumentsContract.getDocumentId(uri));
             try {

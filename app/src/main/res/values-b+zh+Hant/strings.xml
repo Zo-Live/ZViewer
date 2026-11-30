@@ -307,6 +307,7 @@
     <string name="update_installer_failed">無法開啟系統安裝程式，可在設定中重試。</string>
     <string name="update_download_description">下載完成後會在 ZViewer 中繼續安裝</string>
     <string name="opening_book">正在開啟《%1$s》…</string>
+    <string name="opening_comic">正在開啟漫畫…</string>
     <string name="log_directory_error">無法寫入所選資料夾。請選擇其他資料夾後再試。</string>
     <string name="permission_error">沒有讀取權限，或檔案受到密碼保護。請重新選擇書庫，並先解密受保護的檔案。</string>
     <string name="archive_error">無法讀取壓縮檔，可能已損毀、受到密碼保護或屬於分割檔案。請先解壓縮至圖片資料夾再閱讀。</string>

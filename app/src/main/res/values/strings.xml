@@ -308,6 +308,7 @@
     <string name="update_installer_failed">无法打开系统安装器，可在设置中重试。</string>
     <string name="update_download_description">下载完成后将在 ZViewer 中继续安装</string>
     <string name="opening_book">正在打开《%1$s》…</string>
+    <string name="opening_comic">正在打开漫画…</string>
     <string name="log_directory_error">选择的目录不允许写入，请换一个目录再试。</string>
     <string name="permission_error">没有读取权限，或文件使用了密码保护。请重新选择书库；密码保护文件请先解密。</string>
     <string name="archive_error">压缩包无法读取，可能已损坏、使用了密码或属于分卷文件。请先解压到图片文件夹后再阅读。</string>

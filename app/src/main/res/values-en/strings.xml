@@ -307,6 +307,7 @@
     <string name="update_installer_failed">Could not open the system installer. You can retry in Settings.</string>
     <string name="update_download_description">Continue installation in ZViewer when the download finishes</string>
     <string name="opening_book">Opening “%1$s”…</string>
+    <string name="opening_comic">Opening comic…</string>
     <string name="log_directory_error">The selected folder is not writable. Choose another folder and try again.</string>
     <string name="permission_error">Read access is missing or the file is password-protected. Choose the library folder again or decrypt the file before opening it.</string>
     <string name="archive_error">Could not read the archive. It may be damaged, password-protected, or split into parts. Extract the images to a folder before reading.</string>

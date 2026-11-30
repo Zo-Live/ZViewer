@@ -307,6 +307,7 @@
     <string name="update_installer_failed">システムのインストーラを開けませんでした。設定から再試行できます。</string>
     <string name="update_download_description">ダウンロード完了後、ZViewer でインストールを続けます。</string>
     <string name="opening_book">「%1$s」を開いています…</string>
+    <string name="opening_comic">漫画を開いています…</string>
     <string name="log_directory_error">選択したフォルダーに書き込めません。別のフォルダーを選んでください。</string>
     <string name="permission_error">読み取り権限がないか、ファイルがパスワードで保護されています。ライブラリを選び直すか、ファイルの保護を解除してください。</string>
     <string name="archive_error">アーカイブを読み込めません。破損、パスワード保護、分割ファイルの可能性があります。画像をフォルダーに展開してから開いてください。</string>

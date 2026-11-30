@@ -56,7 +56,7 @@ data class LibraryState(
     val opening: String? = null,
     val session: BookSession? = null,
     val initialPage: Int = 0,
-    internal val waitingForReaderEntry: Boolean = false,
+    internal val readerEntryRequest: OpeningRequest? = null,
     val settings: ReaderSettings = ReaderSettings(),
     val favorites: Set<String> = emptySet(),
     val progress: Map<String, ReadingProgress> = emptyMap(),
@@ -72,7 +72,9 @@ data class LibraryState(
     internal val openingRequest: OpeningRequest? = null,
     internal val readerFitExpanded: Boolean = false,
     internal val startupPageExpanded: Boolean = false,
-)
+) {
+    internal val waitingForReaderEntry: Boolean get() = readerEntryRequest != null
+}
 
 class LibraryViewModel(
     application: Application,
@@ -354,8 +356,7 @@ class LibraryViewModel(
                     val previous = mutable.value.session
                     store.saveProgress(session, page)
                     mutable.update {
-                        it.copy(session = session, initialPage = page, waitingForReaderEntry = true,
-                            opening = null, openingRequest = null)
+                        it.copy(session = session, initialPage = page, readerEntryRequest = request, openingRequest = null)
                     }
                     previous?.let(::releaseSession)
                     DiagnosticLog.log("Library", "打开完成 book=${book.id.take(8)} pages=${session.pages.size} page=${page + 1} elapsedMs=${android.os.SystemClock.elapsedRealtime() - started}")
@@ -388,14 +389,20 @@ class LibraryViewModel(
         if (session != null && current.settings.resetProgressOnClose) {
             store.saveProgress(session.book.id, 0, session.pages.size)
         }
-        mutable.update { it.copy(session = null, waitingForReaderEntry = false) }
+        mutable.update { current ->
+            current.copy(session = null, readerEntryRequest = null,
+                opening = current.opening.takeIf { current.openingRequest != null })
+        }
         refreshProgress()
         if (session != null) releaseSession(session)
         else viewModelScope.launch { repository.trimCache() }
     }
 
     internal fun finishReaderEntry(session: BookSession) {
-        mutable.update { if (it.session === session) it.copy(waitingForReaderEntry = false) else it }
+        mutable.update { current ->
+            if (current.session === session) current.copy(readerEntryRequest = null,
+                opening = current.opening.takeIf { current.openingRequest != null }) else current
+        }
     }
 
     private fun releaseSession(session: BookSession) {
