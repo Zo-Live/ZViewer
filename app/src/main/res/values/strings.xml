@@ -257,7 +257,6 @@
     <string name="not_started">未开始</string>
     <string name="finished_pages">已读完 · %1$d 页</string>
     <string name="card_page_progress">%1$d / %2$d 页</string>
-    <string name="tap_to_read">轻点尝试阅读</string>
     <string name="image_folder">图片集</string>
     <string name="video_folder">视频集</string>
     <string name="mixed_folder">混合内容</string>

@@ -92,6 +92,7 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -605,11 +606,15 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                 onExitManagement = { changeFavoriteManagement(false) })
         },
     ) {
-        val coverWidth = with(LocalDensity.current) {
-            ((constraints.maxWidth - 2 * gridPadding.roundToPx() - (columns - 1) * gridSpacing.roundToPx()) / columns)
-                .coerceAtLeast(1)
+        val density = LocalDensity.current
+        val gridWidth = constraints.maxWidth - 2 * with(density) { gridPadding.roundToPx() }
+        val spacing = with(density) { gridSpacing.roundToPx() }
+        fun coverWidth(columnCount: Int): Int {
+            return ((gridWidth - (columnCount - 1) * spacing) / columnCount).coerceAtLeast(1)
         }
-        val coverSize = remember(coverWidth) { PixelSize(coverWidth, (coverWidth / BookCoverAspectRatio).roundToInt()) }
+        val coverWidthPx = coverWidth(columns)
+        val coverSize = remember(coverWidthPx) { PixelSize(coverWidthPx, (coverWidthPx / BookCoverAspectRatio).roundToInt()) }
+        val coverIconSize = 40.dp * (coverWidthPx.toFloat() / coverWidth(3))
         Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = searching,
@@ -724,7 +729,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                             }
                             items(books, key = { it.id }) { book ->
                                 BookCard(book, state.progress[book.id] ?: ReadingProgress(), book.id in state.favorites,
-                                    model.repository, coverSize, state.coverRevision, state.settings.showFileType,
+                                    model.repository, coverSize, coverIconSize, state.coverRevision, state.settings.showFileType,
                                     showFavoriteIcon = state.settings.showFavoriteIcon || managingFavorites,
                                     managingFavorites = managingFavorites,
                                     onClick = {
@@ -1033,7 +1038,7 @@ private const val BookCoverAspectRatio = .69f
 
 @Composable
 private fun BookCard(book: Book, progress: ReadingProgress, favorite: Boolean, repository: BookRepository,
-    coverSize: PixelSize, revision: Int, showFileType: Boolean, showFavoriteIcon: Boolean,
+    coverSize: PixelSize, coverIconSize: Dp, revision: Int, showFileType: Boolean, showFavoriteIcon: Boolean,
     managingFavorites: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onFavorite: () -> Unit) {
     val managementLabel = stringResource(if (managingFavorites) R.string.exit_favorite_management else R.string.manage_favorites)
     Column(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick,
@@ -1041,7 +1046,7 @@ private fun BookCard(book: Book, progress: ReadingProgress, favorite: Boolean, r
         hapticFeedbackEnabled = false)) {
         Box(Modifier.fillMaxWidth().aspectRatio(BookCoverAspectRatio).clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            BookCover(book, repository, coverSize, revision)
+            BookCover(book, repository, coverSize, coverIconSize, revision)
             if (showFileType) {
                 Surface(Modifier.align(Alignment.TopStart).padding(7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .92f),
                     shape = RoundedCornerShape(6.dp)) {
@@ -1081,7 +1086,7 @@ private fun BookCard(book: Book, progress: ReadingProgress, favorite: Boolean, r
 }
 
 @Composable
-private fun BookCover(book: Book, repository: BookRepository, size: PixelSize, revision: Int) {
+private fun BookCover(book: Book, repository: BookRepository, size: PixelSize, iconSize: Dp, revision: Int) {
     var failed by remember(book.cacheKey, size, revision) { mutableStateOf(false) }
     var bitmap by remember(book.cacheKey, size, revision) {
         mutableStateOf<Bitmap?>(repository.cachedCoverBitmap(book, size, revision))
@@ -1098,10 +1103,8 @@ private fun BookCover(book: Book, repository: BookRepository, size: PixelSize, r
     }
     val image = bitmap
     if (image != null) Image(image.asImageBitmap(), book.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    else Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center) {
-        Icon(painterResource(if (failed) R.drawable.ic_symbol_image_not_supported else R.drawable.ic_symbol_menu_book), null,
-            Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (failed) Text(stringResource(R.string.tap_to_read), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelSmall)
+    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Icon(painterResource(if (failed) R.drawable.ic_symbol_broken_image else R.drawable.ic_symbol_book_dashed), null,
+            Modifier.size(iconSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

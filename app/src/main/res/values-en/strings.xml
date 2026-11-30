@@ -256,7 +256,6 @@
     <string name="not_started">Not started</string>
     <string name="finished_pages">Finished · %1$d pp.</string>
     <string name="card_page_progress">Page %1$d / %2$d</string>
-    <string name="tap_to_read">Tap to try opening</string>
     <string name="image_folder">Images</string>
     <string name="video_folder">Videos</string>
     <string name="mixed_folder">Mixed media</string>
