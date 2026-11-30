@@ -1,6 +1,7 @@
 package dev.zolive.zviewer
 
 import android.content.Context
+import android.graphics.Color
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.view.ViewGroup
@@ -192,13 +193,32 @@ class NavigationInteractionTest {
         scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
         rule.mainClock.autoAdvance = false
         try {
+            fun libraryBrightness(): Int {
+                rule.waitForIdle()
+                val frame = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                try {
+                    val pixel = frame.getPixel(8, frame.height / 2)
+                    return Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)
+                } finally {
+                    frame.recycle()
+                }
+            }
+            val undimmed = libraryBrightness()
             val entry = if (fromContinue) "继续阅读" else book.title
             rule.onNodeWithContentDescription(entry).performSemanticsAction(SemanticsActions.OnClick)
             rule.waitUntil(10_000) {
                 model.state.value.opening == "正在打开《${book.title}》…" &&
                     resolver.call(authority, "enteredOpen", document, null)?.getBoolean("entered") == true
             }
-            rule.mainClock.advanceTimeBy(480)
+            rule.mainClock.advanceTimeBy(304)
+            val entering = libraryBrightness()
+            rule.mainClock.advanceTimeBy(224)
+            val dimmed = libraryBrightness()
+            assertEquals("准备阅读遮罩应达到原有深度", undimmed * .4f, dimmed.toFloat(), 9f)
+            assertTrue("遮罩应随弹窗入场逐渐变暗", entering - dimmed > 30)
+            rule.onNodeWithTag("reader-opening-dialog").assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "准备阅读"),
+            )
             val title = rule.onNodeWithText("准备阅读").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
             val indicator = rule.onNode(SemanticsMatcher.expectValue(
                 SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate,

@@ -15,7 +15,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,7 +61,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -88,7 +86,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
@@ -252,6 +249,7 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
             readerOpacity.snapTo(1f)
         }
     }
+    val openingAnimation = rememberOpeningDialogAnimation()
     var showOpening by remember(preparingRequest) { mutableStateOf(false) }
     LaunchedEffect(preparingRequest) {
         if (preparingRequest == null) return@LaunchedEffect
@@ -490,8 +488,17 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
                 })
             }
             BackHandler(enabled = preparingReader || readerClosing || openingDialogMessage != null, onBack = cancelOpen)
-            if (openingDialogMessage != null) {
-                OpeningDialog(openingDialogMessage, cancelOpen)
+            val dialogMessage = openingDialogMessage ?: preparingRequest?.let { state.opening ?: it.message }
+            if (dialogMessage != null) {
+                OpeningDialog(
+                    message = dialogMessage,
+                    onDismiss = cancelOpen,
+                    animation = openingAnimation,
+                    shown = openingDialogMessage != null,
+                    // 与阅读器图层读取同一帧的透明度，避免弹窗晚一帧撤下。
+                    visibleInFrame = { openingMessage != null || readerOpacity.value == 0f },
+                    modifier = Modifier.zIndex(4f),
+                )
             }
         }
         UpdateFeedback(state, model)
@@ -502,43 +509,6 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
             title = { Text(stringResource(R.string.read_error_title)) }, text = { Text(state.error) },
             confirmButton = { TextButton(onClick = model::dismissError) { Text(stringResource(R.string.ok)) } },
             dismissButton = { TextButton(onClick = { model.dismissError(); chooseLibrary() }) { Text(stringResource(R.string.choose_library)) } })
-    }
-}
-
-@Composable
-private fun OpeningDialog(message: String, onDismiss: () -> Unit) {
-    val title = stringResource(R.string.opening_reader)
-    val duration = animationSpeed(AnimationEffect.Dialog).duration(180)
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    Box(Modifier.fillMaxSize().zIndex(4f).background(Color.Black.copy(alpha = .6f)),
-        contentAlignment = Alignment.Center) {
-        Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = onDismiss)
-            .clearAndSetSemantics {})
-        AnimatedVisibility(shown, enter = fadeIn(tween(duration)), exit = ExitTransition.None,
-            modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp)) {
-            Surface(
-                modifier = Modifier.widthIn(min = 280.dp, max = 360.dp).testTag("reader-opening-dialog")
-                    .semantics { paneTitle = title }
-                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
-                shape = AlertDialogDefaults.shape,
-                color = AlertDialogDefaults.containerColor,
-                tonalElevation = AlertDialogDefaults.TonalElevation,
-            ) {
-                Column(Modifier.padding(24.dp)) {
-                    Box(Modifier.align(Alignment.CenterHorizontally)) {
-                        AppCircularProgressIndicator(Modifier.size(36.dp))
-                    }
-                    Text(title, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp),
-                        color = AlertDialogDefaults.titleContentColor, style = MaterialTheme.typography.headlineSmall)
-                    Text(message, Modifier.padding(top = 16.dp), color = AlertDialogDefaults.textContentColor,
-                        style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(top = 24.dp)) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
-            }
-        }
     }
 }
 
