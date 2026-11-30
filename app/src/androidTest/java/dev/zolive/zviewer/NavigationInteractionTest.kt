@@ -279,12 +279,12 @@ class NavigationInteractionTest {
             } else {
                 rule.onNodeWithContentDescription("返回书库").performSemanticsAction(SemanticsActions.OnClick)
             }
-            rule.mainClock.advanceTimeBy(112)
+            rule.mainClock.advanceTimeBy(64)
             library.assertExists()
             assertEquals(book.id, model.state.value.session?.book?.id)
-            rule.mainClock.advanceTimeBy(128)
+            rule.mainClock.advanceTimeBy(80)
             if (faster) assertNull(model.state.value.session) else assertNotNull(model.state.value.session)
-            rule.mainClock.advanceTimeBy(112)
+            rule.mainClock.advanceTimeBy(80)
             rule.waitUntil(5_000) { model.state.value.session == null }
             library.assertIsDisplayed()
         } finally {
@@ -294,12 +294,12 @@ class NavigationInteractionTest {
 
     private fun assertReaderFadesIn(speed: AnimationSpeed) {
         val library = rule.onNodeWithTag("library-screen")
-        rule.mainClock.advanceTimeBy(112)
+        rule.mainClock.advanceTimeBy(64)
         rule.onNodeWithText("准备阅读").assertDoesNotExist()
         library.assertExists()
-        rule.mainClock.advanceTimeBy(128)
+        rule.mainClock.advanceTimeBy(80)
         if (speed == AnimationSpeed.Enhanced) library.assertDoesNotExist() else library.assertExists()
-        rule.mainClock.advanceTimeBy(112)
+        rule.mainClock.advanceTimeBy(80)
         library.assertDoesNotExist()
     }
 

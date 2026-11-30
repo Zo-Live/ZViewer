@@ -232,7 +232,7 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
         motion.icon.animateTo(1f, iconSpec)
         continueMotion = null
     }
-    val readerDuration = animationSpeed(AnimationEffect.ReaderEntry).duration(300)
+    val readerDuration = animationSpeed(AnimationEffect.ReaderEntry).duration(180)
     val readerFade = state.settings.readerFade
     var readerClosing by rememberSaveable(session?.book?.id) { mutableStateOf(false) }
     val readerOpacity = remember(session) { Animatable(if (waitingForReader) 0f else 1f) }
