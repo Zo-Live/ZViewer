@@ -56,8 +56,8 @@
     <string name="feedback_video_pause">暫停影片</string>
     <string name="feedback_video_speed_lock">鎖定播放速度</string>
     <string name="feedback_video_speed_unlock">解鎖播放速度</string>
-    <string name="feedback_video_speed_hold_fast">長按暫時加速</string>
-    <string name="feedback_video_speed_hold_normal">放開後恢復播放速度</string>
+    <string name="feedback_video_speed_hold_fast">長按上滑設為 2.0x</string>
+    <string name="feedback_video_speed_hold_normal">長按下滑恢復 1.0x</string>
     <string name="feedback_theme_color_wheel_confirm">確認色環選色</string>
     <string name="feedback_theme_color_sliders_confirm">確認 RGB 滑桿選色</string>
     <string name="motion_settings_transition">設定過渡</string>
@@ -76,7 +76,7 @@
     <string name="motion_reader_image_zoom">圖片與 PDF 縮放</string>
     <string name="motion_video_zoom">影片縮放</string>
     <string name="motion_video_speed_menu">播放速度選單</string>
-    <string name="feedback_menu_selection">選取設定選單項目</string>
+    <string name="feedback_menu_selection">切換選單或篩選項目</string>
     <string name="feedback_enable_haptics">開啟觸覺回饋</string>
     <string name="feedback_text_selection">輸入欄位選取文字</string>
     <string name="feedback_theme_color_preset">選取預設主題色</string>

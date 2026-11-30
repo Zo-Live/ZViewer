@@ -210,6 +210,8 @@ private fun ColorSlider(channel: ColorChannel, value: Int, onValueChange: (Int) 
     val currentValue by rememberUpdatedState(value)
     var dragFeedback by remember { mutableStateOf<ColorAxisFeedback?>(null) }
     var released by remember { mutableStateOf(false) }
+    var initialValue by remember { mutableIntStateOf(value) }
+    var finalValue by remember { mutableIntStateOf(value) }
     val valueStyle = MaterialTheme.typography.bodyMedium
     val valueWidth = with(LocalDensity.current) { valueStyle.fontSize.toDp() * 2 }
     Row(
@@ -222,11 +224,12 @@ private fun ColorSlider(channel: ColorChannel, value: Int, onValueChange: (Int) 
             value = value.toFloat(),
             onValueChange = {
                 val next = it.roundToInt()
+                finalValue = next
                 dragFeedback?.let { axis -> feedback.play(axis.moveTo(next / 255f), haptic) }
                 onValueChange(next)
             },
             onValueChangeFinished = {
-                if (released) confirmHaptic(HapticFeedbackConstantsCompat.CONFIRM)
+                if (released && finalValue != initialValue) confirmHaptic(HapticFeedbackConstantsCompat.CONFIRM)
                 released = false
             },
             modifier = Modifier.weight(1f).semantics { contentDescription = channel.name }
@@ -234,7 +237,9 @@ private fun ColorSlider(channel: ColorChannel, value: Int, onValueChange: (Int) 
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         released = false
-                        dragFeedback = ColorAxisFeedback(currentValue / 255f, colorChannelStops)
+                        initialValue = currentValue
+                        finalValue = initialValue
+                        dragFeedback = ColorAxisFeedback(initialValue / 255f, colorChannelStops)
                         try {
                             var event = awaitPointerEvent(PointerEventPass.Initial)
                             while (event.changes.any { it.pressed }) {
@@ -326,6 +331,7 @@ private fun ColorWheel(hsv: Hsv, rgb: Int, onChange: (Hsv) -> Unit) {
                         }
                     down.consume()
                     val initial = selectionAt(down.position)
+                    var final = initial
                     updateColor(initial)
                     val pulseFor = if (adjustHue) {
                         val hue = ColorHueFeedback(initial.hue)
@@ -336,11 +342,11 @@ private fun ColorWheel(hsv: Hsv, rgb: Int, onChange: (Hsv) -> Unit) {
                     }
                     val released = drag(down.id) {
                         it.consume()
-                        val next = selectionAt(it.position)
-                        updateColor(next)
-                        feedback.play(pulseFor(next), haptic)
+                        final = selectionAt(it.position)
+                        updateColor(final)
+                        feedback.play(pulseFor(final), haptic)
                     }
-                    if (released) confirmHaptic(HapticFeedbackConstantsCompat.CONFIRM)
+                    if (released && final != start) confirmHaptic(HapticFeedbackConstantsCompat.CONFIRM)
                 }
             }
             .drawWithCache {

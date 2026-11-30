@@ -487,6 +487,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
     val exitManagementHaptic = hapticFeedback(HapticEvent.ExitFavoriteManagement)
     val addFavoriteHaptic = hapticFeedback(HapticEvent.AddFavorite)
     val removeFavoriteHaptic = hapticFeedback(HapticEvent.RemoveFavorite)
+    val menuHaptic = hapticFeedback(HapticEvent.MenuSelection)
     val tabs = LibraryTab.entries
     val pagerState = rememberPagerState(initialPage = state.settings.startupPage.ordinal) { tabs.size }
     val gridStates = tabs.map { rememberLazyGridState() }
@@ -659,12 +660,21 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                                     },
                                 ) {
                                     listOf(stringResource(R.string.sort_by_name), stringResource(R.string.sort_modified), stringResource(R.string.recent_reads)).forEachIndexed { index, label ->
-                                        DropdownMenuItem(text = { Text(label) }, onClick = { sort = index; sortMenu = false },
+                                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                                            sortMenu = false
+                                            if (sort != index) {
+                                                sort = index
+                                                menuHaptic(HapticFeedbackConstantsCompat.SEGMENT_TICK)
+                                            }
+                                        },
                                             trailingIcon = { if (sort == index) Icon(painterResource(R.drawable.ic_symbol_check), null) })
                                     }
                                 }
                             }
-                            LibraryFilters(filterOptions, selectedFilter, contentInset) { filterIndex = it.ordinal }
+                            LibraryFilters(filterOptions, selectedFilter, contentInset) {
+                                if (it != selectedFilter) menuHaptic(HapticFeedbackConstantsCompat.SEGMENT_TICK)
+                                filterIndex = it.ordinal
+                            }
                         }
                         LazyVerticalGrid(columns = GridCells.Fixed(columns),
                             state = gridStates[pageIndex], modifier = Modifier.fillMaxSize().testTag("library-grid-$pageIndex"),

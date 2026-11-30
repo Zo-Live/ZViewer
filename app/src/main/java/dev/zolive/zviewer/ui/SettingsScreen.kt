@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.HapticFeedbackConstantsCompat
-import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -294,7 +293,7 @@ private fun AppearanceSettings(settings: ReaderSettings, onSettings: (ReaderSett
             val selected = activeAccent == color
             Box(Modifier.size(44.dp).semantics { contentDescription = description }
                 .selectable(selected = selected, role = Role.RadioButton) {
-                    if (!selected) haptic(HapticFeedbackConstantsCompat.CONFIRM)
+                    if (!selected) haptic(HapticFeedbackConstantsCompat.SEGMENT_TICK)
                     onSettings(settings.copy(accent = color, dynamicColor = useDynamicColor && selected))
                 }
                 .padding(4.dp).background(Color(color), CircleShape)
@@ -370,7 +369,7 @@ private fun AppPreferences(
         onSettings(updated)
         view.isHapticFeedbackEnabled = enabled
         if (updated.hapticsEnabledFor(HapticEvent.EnableHapticFeedback)) {
-            ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.TOGGLE_ON)
+            performAppHapticFeedback(view, HapticFeedbackConstantsCompat.TOGGLE_ON)
         }
     }
     SettingsPageLink(InteractionSettingsPage.Haptics.title, enabled = settings.hapticFeedback) {

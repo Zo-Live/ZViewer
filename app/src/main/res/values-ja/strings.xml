@@ -56,8 +56,8 @@
     <string name="feedback_video_pause">動画を一時停止</string>
     <string name="feedback_video_speed_lock">再生速度を固定</string>
     <string name="feedback_video_speed_unlock">再生速度の固定を解除</string>
-    <string name="feedback_video_speed_hold_fast">長押しで一時的に早送り</string>
-    <string name="feedback_video_speed_hold_normal">指を離して再生速度を戻す</string>
+    <string name="feedback_video_speed_hold_fast">長押しして上にスワイプで 2.0 倍速に設定</string>
+    <string name="feedback_video_speed_hold_normal">長押しして下にスワイプで 1.0 倍速に戻す</string>
     <string name="feedback_theme_color_wheel_confirm">カラーホイールで色を確定</string>
     <string name="feedback_theme_color_sliders_confirm">RGB スライダーで色を確定</string>
     <string name="motion_settings_transition">設定項目の表示切り替え</string>
@@ -76,7 +76,7 @@
     <string name="motion_reader_image_zoom">画像と PDF のズーム</string>
     <string name="motion_video_zoom">動画のズーム</string>
     <string name="motion_video_speed_menu">再生速度メニュー</string>
-    <string name="feedback_menu_selection">設定メニュー項目の選択</string>
+    <string name="feedback_menu_selection">メニューや絞り込み項目の切り替え</string>
     <string name="feedback_enable_haptics">触覚フィードバックの有効化</string>
     <string name="feedback_text_selection">入力欄でのテキスト選択</string>
     <string name="feedback_theme_color_preset">プリセットテーマ色の選択</string>

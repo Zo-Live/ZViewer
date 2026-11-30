@@ -1,0 +1,26 @@
+一、按语义：HapticFeedbackConstants
+
+CLOCK_TICK 选项间切换，极轻
+SEGMENT_TICK 分段/列表项切换
+SEGMENT_FREQUENT_TICK 高频切换，更柔和
+TEXT_HANDLE_MOVE 文本手柄移动；Chip 参考
+CONFIRM 成功确认，较重
+REJECT 拒绝/失败
+KEYBOARD_TAP 键盘按键
+LONG_PRESS 长按
+CONTEXT_CLICK 上下文点击
+GESTURE_START 手势开始
+GESTURE_END 手势结束
+
+二、按预设效果：VibrationEffect.Preset
+
+PRESET_CLICK 尖锐短促点击
+PRESET_TICK 极短脉冲
+PRESET_LOW_TICK 极短低频脉冲
+
+三、按强度概念
+
+EFFECT_TICK 轻强度
+EFFECT_CLICK 中等强度
+EFFECT_HEAVY_CLICK 重强度
+EFFECT_DOUBLE_CLICK 重复/更高能量感

@@ -58,7 +58,7 @@ enum class HapticEvent(
     VideoPlay("video_play", HapticCategory.ConfirmAndEnable, R.string.feedback_video_play, "video_play_pause"),
     VideoSpeedLock("video_speed_lock_on", HapticCategory.ConfirmAndEnable, R.string.feedback_video_speed_lock, "video_speed_lock"),
     VideoSpeedHoldFast("video_speed_hold_fast", HapticCategory.ConfirmAndEnable, R.string.feedback_video_speed_hold_fast, "video_speed_lock"),
-    ThemeColorPreset("theme_color_preset", HapticCategory.ConfirmAndEnable, R.string.feedback_theme_color_preset),
+    ThemeColorPreset("theme_color_preset", HapticCategory.ActionCues, R.string.feedback_theme_color_preset),
     ApplyThemeColor("apply_theme_color", HapticCategory.ConfirmAndEnable, R.string.feedback_apply_theme_color),
     ThemeColorWheelConfirm("theme_color_wheel_confirm", HapticCategory.ConfirmAndEnable, R.string.feedback_theme_color_wheel_confirm, "theme_color_wheel"),
     ThemeColorSlidersConfirm("theme_color_sliders_confirm", HapticCategory.ConfirmAndEnable, R.string.feedback_theme_color_sliders_confirm, "theme_color_sliders"),

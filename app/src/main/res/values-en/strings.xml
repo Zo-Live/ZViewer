@@ -56,8 +56,8 @@
     <string name="feedback_video_pause">Pausing video</string>
     <string name="feedback_video_speed_lock">Locking playback speed</string>
     <string name="feedback_video_speed_unlock">Unlocking playback speed</string>
-    <string name="feedback_video_speed_hold_fast">Holding to speed up playback</string>
-    <string name="feedback_video_speed_hold_normal">Releasing to restore playback speed</string>
+    <string name="feedback_video_speed_hold_fast">Holding and swiping up to set 2.0x</string>
+    <string name="feedback_video_speed_hold_normal">Holding and swiping down to restore 1.0x</string>
     <string name="feedback_theme_color_wheel_confirm">Confirming a color on the wheel</string>
     <string name="feedback_theme_color_sliders_confirm">Confirming a color with RGB sliders</string>
     <string name="motion_settings_transition">Settings transitions</string>
@@ -76,7 +76,7 @@
     <string name="motion_reader_image_zoom">Image and PDF zoom</string>
     <string name="motion_video_zoom">Video zoom</string>
     <string name="motion_video_speed_menu">Playback speed menu</string>
-    <string name="feedback_menu_selection">Selecting settings menu options</string>
+    <string name="feedback_menu_selection">Changing menu or filter options</string>
     <string name="feedback_enable_haptics">Enabling haptic feedback</string>
     <string name="feedback_text_selection">Selecting text in input fields</string>
     <string name="feedback_theme_color_preset">Selecting a preset theme color</string>

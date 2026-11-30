@@ -1,5 +1,7 @@
 package dev.zolive.zviewer.ui
 
+import android.os.Build
+import android.view.View
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
@@ -32,6 +34,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
 import dev.zolive.zviewer.data.AnimationEffect
 import dev.zolive.zviewer.data.AnimationSpeed
@@ -125,7 +128,19 @@ internal fun AppCircularProgressIndicator(
 internal fun hapticFeedback(event: HapticEvent): (Int) -> Unit {
     val view = LocalView.current
     val enabled = LocalInteractionSettings.current.hapticsEnabledFor(event)
-    return { type -> if (enabled) ViewCompat.performHapticFeedback(view, type) }
+    return { type -> if (enabled) performAppHapticFeedback(view, type) }
+}
+
+internal fun performAppHapticFeedback(view: View, type: Int) {
+    val effect = if (Build.VERSION.SDK_INT >= 34) type else when (type) {
+        HapticFeedbackConstantsCompat.TOGGLE_ON,
+        HapticFeedbackConstantsCompat.SEGMENT_TICK,
+        HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_ACTIVATE -> HapticFeedbackConstantsCompat.CONTEXT_CLICK
+        HapticFeedbackConstantsCompat.TOGGLE_OFF,
+        HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK -> HapticFeedbackConstantsCompat.CLOCK_TICK
+        else -> type
+    }
+    ViewCompat.performHapticFeedback(view, effect)
 }
 
 private val SilentHapticFeedback = object : HapticFeedback {

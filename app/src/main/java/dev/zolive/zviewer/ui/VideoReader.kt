@@ -223,7 +223,7 @@ internal class VideoPlaybackState(val player: ExoPlayer, private val pool: Video
             return HapticFeedbackConstantsCompat.CONFIRM
         } else if (end == SpeedHoldEnd.Down && original != NormalSpeed) {
             changeSpeed(NormalSpeed)
-            return HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_DEACTIVATE
+            return HapticFeedbackConstantsCompat.TOGGLE_OFF
         } else {
             applySpeed(original)
         }
@@ -619,7 +619,7 @@ internal fun VideoPage(
                 view.onSpeedHoldEnd = { end ->
                     when (val feedback = state?.finishSpeedHold(end)) {
                         HapticFeedbackConstantsCompat.CONFIRM -> fastSpeedHaptic(feedback)
-                        HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_DEACTIVATE -> normalSpeedHaptic(feedback)
+                        HapticFeedbackConstantsCompat.TOGGLE_OFF -> normalSpeedHaptic(feedback)
                         else -> Unit
                     }
                 }
@@ -766,7 +766,7 @@ private fun VideoSpeedMenu(state: VideoPlaybackState, enabled: Boolean) {
                         onLongClick = {
                             state.toggleSpeedLock()?.let { locked ->
                                 if (locked) lockHaptic(HapticFeedbackConstantsCompat.CONFIRM)
-                                else unlockHaptic(HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_DEACTIVATE)
+                                else unlockHaptic(HapticFeedbackConstantsCompat.TOGGLE_OFF)
                             }
                         },
                     )
