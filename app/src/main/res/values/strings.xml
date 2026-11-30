@@ -274,7 +274,7 @@
     <string name="zoom_in_video">放大视频</string>
     <string name="zoom_in_image">放大图片</string>
     <string name="fit_screen">适合屏幕</string>
-    <string name="jump_to_page">跳转到指定页</string>
+    <string name="jump_to_page">跳转至指定页</string>
     <string name="jump_to_video">跳转到指定个视频</string>
     <string name="jump_to_item">跳转到指定项</string>
     <string name="page_number_range">页码（1–%1$d）</string>

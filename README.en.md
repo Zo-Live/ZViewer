@@ -33,6 +33,7 @@ Android usually does not allow granting access to the internal storage root, the
 
 - The interface defaults to Simplified Chinese. Choose Traditional Chinese, English, or Japanese under Settings → Preferences → Language.
 - Long-press any comic cover to manage favorites in bulk.
+- Tap the page number in the reader toolbar, then enter the page number you want to jump to.
 - On the video screen, press and hold, then swipe up and release to keep the current video at 2× speed. Press and hold, then swipe down and release to return to 1× speed.
 - Long-press the playback speed in the video toolbar to lock or unlock that speed for all videos in the comic.
 - If something goes wrong, enable "Diagnostic log" in Settings and pick a log folder, then share the log file with the developer after reproducing the issue.
