@@ -215,41 +215,39 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
     val session = state.session
     val openingRequest = state.openingRequest
     val waitingForReader = state.waitingForReaderEntry
+    val preparingReader = openingRequest != null || waitingForReader
     val iconSpec = iconAnimationSpec()
-    val entrySpec = tween<Float>(animationSpeed(AnimationEffect.ReaderEntry).duration(180), easing = LinearEasing)
     var continueMotion by remember { mutableStateOf<ContinueReadingMotion?>(null) }
     LaunchedEffect(continueMotion) {
         val motion = continueMotion ?: return@LaunchedEffect
         motion.icon.animateTo(1f, iconSpec)
         continueMotion = null
     }
-    var readerEntered by rememberSaveable(session?.book?.id) { mutableStateOf(false) }
+    val readerDuration = animationSpeed(AnimationEffect.ReaderEntry).duration(300)
     var readerClosing by rememberSaveable(session?.book?.id) { mutableStateOf(false) }
-    val readerOpacity = remember(session) { Animatable(if (readerEntered || readerClosing) 1f else 0f) }
-    val readerOpaque by remember(readerOpacity) { derivedStateOf { readerOpacity.value == 1f } }
-    val showReaderCanvas = !readerClosing && (openingRequest != null || waitingForReader || session != null && !readerOpaque)
+    val readerOpacity = remember(session) { Animatable(if (waitingForReader) 0f else 1f) }
+    val readerEntering by remember(readerOpacity) { derivedStateOf { readerOpacity.value < 1f } }
     LaunchedEffect(session, waitingForReader, readerClosing) {
         if (session == null || waitingForReader) return@LaunchedEffect
         if (readerClosing) {
-            readerOpacity.animateTo(0f, entrySpec)
+            val remaining = (readerDuration * readerOpacity.value).roundToInt()
+            readerOpacity.animateTo(0f, tween(remaining, easing = LinearEasing))
             if (model.state.value.session === session) model.closeBook()
-        } else if (!readerEntered) {
-            readerOpacity.animateTo(1f, entrySpec)
-            readerEntered = true
-        }
-    }
-    LaunchedEffect(session, waitingForReader) {
-        if (session != null && waitingForReader && session.pages[state.initialPage].isVideo) {
-            delay(3_000)
-            model.finishReaderEntry(session)
+        } else {
+            readerOpacity.animateTo(1f, tween(readerDuration, easing = LinearEasing))
         }
     }
     var showOpening by remember(openingRequest) { mutableStateOf(false) }
     LaunchedEffect(openingRequest) {
-        if (openingRequest != null) {
-            delay(250)
-            showOpening = true
-        }
+        if (openingRequest == null) return@LaunchedEffect
+        delay(250)
+        showOpening = true
+    }
+    val openingMessage = openingRequest?.takeIf { showOpening }?.let { state.opening ?: it.message }
+    val cancelOpen = {
+        continueMotion = null
+        if (openingRequest != null) model.cancelOpen()
+        else if (waitingForReader) model.closeBook()
     }
     val lightBars = MaterialTheme.colorScheme.surface.luminance() > .5f
     SideEffect {
@@ -347,8 +345,9 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
         Box(Modifier.fillMaxSize()) {
             if (session != null) {
                 key(session) {
-                    Box(Modifier.zIndex(if (waitingForReader) 0f else 2f)
-                        .graphicsLayer { alpha = if (waitingForReader) 1f else readerOpacity.value }) {
+                    Box(Modifier.zIndex(if (waitingForReader) 0f else 2f).graphicsLayer {
+                        alpha = readerOpacity.value
+                    }) {
                         ReaderScreen(session, state.initialPage, state.settings,
                             model.repository, model::settings, { index -> model.saveProgress(session, index) },
                             { index -> model.videoPosition(session, index) },
@@ -356,20 +355,20 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
                             onBack = { readerClosing = true },
                             visible = !waitingForReader,
                             closing = readerClosing,
-                            onEntryReady = { model.finishReaderEntry(session) },
+                            onEntryReady = if (waitingForReader) ({ model.finishReaderEntry(session) }) else null,
                             readerFitExpanded = state.readerFitExpanded,
                             onReaderFitExpanded = model::setReaderFitExpanded)
                     }
                 }
             }
-            if (session == null || readerClosing) {
+            if (session == null || waitingForReader || readerEntering || readerClosing) {
                 val motion = transition
                 val layers = if (motion == null) listOf(page) else listOf(motion.parent, motion.child)
                 Box(Modifier.fillMaxSize().zIndex(1f).clipToBounds().background(MaterialTheme.colorScheme.background)
                     .onSizeChanged { viewportWidth = it.width.toFloat().coerceAtLeast(1f) }) {
                     layers.forEach { layer ->
                         key(layer) {
-                            val active = layer == page && session == null && openingRequest == null
+                            val active = layer == page && session == null
                             val layerModifier = Modifier.fillMaxSize()
                                 .graphicsLayer {
                                     val progress = dragProgress ?: motion?.progress?.value ?: 0f
@@ -450,29 +449,22 @@ fun ZViewerApp(model: LibraryViewModel, state: LibraryState) {
                     }
                 }
             }
-            if (showReaderCanvas) {
-                Box(Modifier.matchParentSize().zIndex(1.5f)
-                    .background(MaterialTheme.colorScheme.background).testTag("reader-entry-canvas"))
-            }
-            if (openingRequest != null || waitingForReader || readerClosing ||
+            if (preparingReader || readerEntering || readerClosing ||
                 session == null && transition != null && dragProgress == null) {
-                Box(Modifier.matchParentSize().zIndex(if (readerClosing) 3f else 1.5f).pointerInput(Unit) {
+                Box(Modifier.matchParentSize().zIndex(3f).pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                     }
                 })
             }
-            BackHandler(enabled = openingRequest != null || waitingForReader || readerClosing) {
-                if (openingRequest != null) model.cancelOpen()
-                else if (waitingForReader) model.closeBook()
-            }
+            BackHandler(enabled = preparingReader || readerClosing, onBack = cancelOpen)
         }
         UpdateFeedback(state, model)
     }
-    if (showOpening && state.opening != null) {
-        AppAlertDialog(onDismissRequest = model::cancelOpen, icon = { AppCircularProgressIndicator(Modifier.size(36.dp)) },
-            title = { Text(stringResource(R.string.opening_reader)) }, text = { Text(state.opening) },
-            confirmButton = { TextButton(onClick = model::cancelOpen) { Text(stringResource(R.string.cancel)) } })
+    if (openingMessage != null) {
+        AppAlertDialog(onDismissRequest = cancelOpen, icon = { AppCircularProgressIndicator(Modifier.size(36.dp)) },
+            title = { Text(stringResource(R.string.opening_reader)) }, text = { Text(openingMessage) },
+            confirmButton = { TextButton(onClick = cancelOpen) { Text(stringResource(R.string.cancel)) } })
     }
     SettingsImportDialog(model)
     if (state.error != null) {

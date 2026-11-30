@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.ScrollView
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -24,6 +25,7 @@ import dev.zolive.zviewer.data.BookRepository
 import dev.zolive.zviewer.data.LibraryFilter
 import dev.zolive.zviewer.data.LibraryTab
 import dev.zolive.zviewer.data.PreferenceStore
+import dev.zolive.zviewer.reader.ZoomImageView
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -119,8 +121,7 @@ class NavigationInteractionTest {
         launch()
         rule.onNodeWithText(book.title).performClick()
         rule.waitUntil(15_000) {
-            rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty() &&
-                rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
         }
         rule.waitForIdle()
         pressVolumeDown(1)
@@ -128,77 +129,149 @@ class NavigationInteractionTest {
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.onNode(hasText(book.title) and hasText("1 / 3 页")).assertIsDisplayed().performClick()
         rule.waitUntil(15_000) {
-            rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty() &&
-                rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
         }
         rule.onNodeWithText("1 / 3 页").assertIsDisplayed()
     }
 
-    @Test fun continueReadingStartsOpeningImmediatelyAndUsesPageTransitionSpeed() {
-        store.saveSettings(store.settings().copy(
-            animationSpeed = AnimationSpeed.Enhanced,
-            disabledAnimations = setOf(AnimationEffect.Icons),
-        ))
+    @Test fun coverUsesTheModerateReaderTransitionAndToolbarReturnsOverTheLibrary() {
+        verifyReaderTransition(AnimationSpeed.Moderate, fromContinue = false)
+    }
+
+    @Test fun continueUsesTheEnhancedReaderTransitionAndSystemBackReturnsOverTheLibrary() {
+        verifyReaderTransition(AnimationSpeed.Enhanced, fromContinue = true)
+    }
+
+    @Test fun uncachedCoverFadesInAfterSlowArchivePreparation() {
+        verifySlowArchiveEntry(AnimationSpeed.Moderate, fromContinue = false)
+    }
+
+    @Test fun uncachedContinueReadingFadesInAfterSlowArchivePreparation() {
+        verifySlowArchiveEntry(AnimationSpeed.Enhanced, fromContinue = true)
+    }
+
+    private fun verifySlowArchiveEntry(speed: AnimationSpeed, fromContinue: Boolean) {
+        store.saveSettings(store.settings().copy(animationSpeed = speed, paged = true))
+        assertTrue(File(context.cacheDir, "books/${book.cacheKey}").deleteRecursively())
         launch()
+        val authority = "dev.zolive.zviewer.test.documents"
+        val document = DocumentsContract.getDocumentId(Uri.parse(book.uri))
+        val resolver = context.contentResolver
+        resolver.call(authority, "blockOpen", document, null)
         lateinit var model: LibraryViewModel
         scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
         rule.mainClock.autoAdvance = false
         try {
-            rule.onNodeWithContentDescription("继续阅读").performSemanticsAction(SemanticsActions.OnClick)
-            waitForReaderFade(model)
-            rule.mainClock.advanceTimeBy(80)
-            rule.onNodeWithTag("reader-entry-canvas").assertExists()
-            rule.onNodeWithTag("library-screen").assertDoesNotExist()
-            rule.mainClock.advanceTimeBy(176)
-            rule.onNodeWithTag("reader-entry-canvas").assertDoesNotExist()
+            val entry = if (fromContinue) "继续阅读" else book.title
+            rule.onNodeWithContentDescription(entry).performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitUntil(10_000) {
+                model.state.value.opening == "正在打开《${book.title}》…" &&
+                    resolver.call(authority, "enteredOpen", document, null)?.getBoolean("entered") == true
+            }
+            rule.mainClock.advanceTimeBy(480)
+            rule.onNodeWithText("准备阅读").assertIsDisplayed()
+            assertNull(model.state.value.session)
+            resolver.call(authority, "releaseOpen", document, null)
+
+            rule.waitUntil(10_000) {
+                rule.mainClock.advanceTimeByFrame()
+                model.state.value.session?.book?.id == book.id && !model.state.value.waitingForReaderEntry
+            }
+            assertReaderFadesIn(speed)
         } finally {
             rule.mainClock.autoAdvance = true
+            resolver.call(authority, "releaseOpen", document, null)
         }
-        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        rule.onNodeWithContentDescription("继续阅读").assertIsDisplayed()
     }
 
-    @Test fun openingFromCoverFadesOverTheCanvasAndReturningFadesOverTheLibrary() {
+    private fun verifyReaderTransition(speed: AnimationSpeed, fromContinue: Boolean) {
+        store.saveSettings(store.settings().copy(
+            animationSpeed = speed, paged = true, disabledAnimations = setOf(AnimationEffect.Icons),
+        ))
+        runBlocking {
+            BookRepository(context).use { repository ->
+                val session = repository.open(book)
+                try {
+                    repository.pageFile(session, 0)
+                } finally {
+                    repository.close(session)
+                }
+            }
+        }
         launch()
         lateinit var model: LibraryViewModel
         scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
         val library = rule.onNodeWithTag("library-screen")
-        val canvas = rule.onNodeWithTag("reader-entry-canvas")
+        val faster = speed == AnimationSpeed.Enhanced
         rule.mainClock.autoAdvance = false
         try {
-            rule.onNodeWithContentDescription(book.title).performClick()
-            waitForReaderFade(model)
-            rule.mainClock.advanceTimeBy(120)
-            canvas.assertExists()
-            library.assertDoesNotExist()
-            rule.mainClock.advanceTimeBy(240)
-            canvas.assertDoesNotExist()
+            val entry = if (fromContinue) "继续阅读" else book.title
+            rule.onNodeWithContentDescription(entry).performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitUntil(10_000) {
+                rule.mainClock.advanceTimeByFrame()
+                model.state.value.session?.book?.id == book.id && !model.state.value.waitingForReaderEntry
+            }
+            assertReaderFadesIn(speed)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
 
-            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            rule.mainClock.advanceTimeBy(120)
+        if (!fromContinue) {
+            scenario.onActivity { activity ->
+                (activity.window.decorView as ViewGroup).descendants.filterIsInstance<ZoomImageView>()
+                    .first { it.contentDescription?.startsWith("第 1 页") == true }.onTap()
+            }
+            rule.onNodeWithContentDescription("返回书库").assertIsDisplayed()
+        }
+        rule.mainClock.autoAdvance = false
+        try {
+            if (fromContinue) {
+                scenario.onActivity {
+                    val dispatcher = it.onBackPressedDispatcher
+                    dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 300f, 0f, BackEventCompat.EDGE_LEFT))
+                    dispatcher.dispatchOnBackProgressed(BackEventCompat(300f, 300f, .4f, BackEventCompat.EDGE_LEFT))
+                    dispatcher.dispatchOnBackCancelled()
+                }
+                rule.mainClock.advanceTimeBy(112)
+                library.assertDoesNotExist()
+                assertEquals(book.id, model.state.value.session?.book?.id)
+                scenario.onActivity {
+                    val dispatcher = it.onBackPressedDispatcher
+                    dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 300f, 0f, BackEventCompat.EDGE_LEFT))
+                    dispatcher.onBackPressed()
+                }
+            } else {
+                rule.onNodeWithContentDescription("返回书库").performSemanticsAction(SemanticsActions.OnClick)
+            }
+            rule.mainClock.advanceTimeBy(112)
             library.assertExists()
-            canvas.assertDoesNotExist()
             assertEquals(book.id, model.state.value.session?.book?.id)
-            rule.mainClock.advanceTimeBy(240)
+            rule.mainClock.advanceTimeBy(128)
+            if (faster) assertNull(model.state.value.session) else assertNotNull(model.state.value.session)
+            rule.mainClock.advanceTimeBy(112)
             rule.waitUntil(5_000) { model.state.value.session == null }
-            library.assertExists()
+            library.assertIsDisplayed()
         } finally {
             rule.mainClock.autoAdvance = true
         }
     }
 
-    private fun waitForReaderFade(model: LibraryViewModel) {
-        rule.waitUntil(10_000) {
-            rule.mainClock.advanceTimeByFrame()
-            val state = model.state.value
-            state.session?.book?.id == book.id && !state.waitingForReaderEntry
-        }
+    private fun assertReaderFadesIn(speed: AnimationSpeed) {
+        val library = rule.onNodeWithTag("library-screen")
+        rule.mainClock.advanceTimeBy(112)
+        rule.onNodeWithText("准备阅读").assertDoesNotExist()
+        library.assertExists()
+        rule.mainClock.advanceTimeBy(128)
+        if (speed == AnimationSpeed.Enhanced) library.assertDoesNotExist() else library.assertExists()
+        rule.mainClock.advanceTimeBy(112)
+        library.assertDoesNotExist()
     }
 
     @Test fun cancelledOpenCannotClearTheReplacementRequest() {
-        val first = book.copy(modified = book.modified + 1)
+        val signature = System.nanoTime().toString()
+        val first = book.copy(contentSignature = signature)
         val pdf = store.readLibrary().first { it.kind == "pdf" }
-        val second = pdf.copy(modified = pdf.modified + 1)
+        val second = pdf.copy(contentSignature = signature)
         val firstId = DocumentsContract.getDocumentId(Uri.parse(first.uri))
         val secondId = DocumentsContract.getDocumentId(Uri.parse(second.uri))
         val resolver = context.contentResolver
@@ -208,32 +281,89 @@ class NavigationInteractionTest {
         resolver.call(authority, "blockOpen", secondId, null)
         try {
             launch()
+            rule.mainClock.autoAdvance = false
             lateinit var model: LibraryViewModel
             scenario.onActivity {
                 model = ViewModelProvider(it)[LibraryViewModel::class.java]
                 model.open(first)
             }
-            rule.waitUntil(10_000) { resolver.call(authority, "enteredOpen", firstId, null)?.getBoolean("entered") == true }
+            val openingArchive = "正在打开《${first.title}》…"
+            rule.waitUntil(10_000) {
+                model.state.value.opening == openingArchive &&
+                    resolver.call(authority, "enteredOpen", firstId, null)?.getBoolean("entered") == true
+            }
+            val loadingDialog = rule.onNodeWithText("准备阅读")
+            rule.mainClock.advanceTimeBy(192)
+            loadingDialog.assertDoesNotExist()
+            rule.mainClock.advanceTimeBy(112)
+            loadingDialog.assertIsDisplayed()
+            rule.onNodeWithText(openingArchive).assertIsDisplayed()
+            rule.onNodeWithTag("library-screen").assertIsDisplayed()
             scenario.onActivity {
                 model.cancelOpen()
                 model.open(second)
             }
             resolver.call(authority, "releaseOpen", firstId, null)
             rule.waitUntil(10_000) {
-                !firstCache.exists() && resolver.call(authority, "enteredOpen", secondId, null)?.getBoolean("entered") == true
+                !firstCache.exists() && model.state.value.opening == "正在准备 PDF…" &&
+                    resolver.call(authority, "enteredOpen", secondId, null)?.getBoolean("entered") == true
             }
-            rule.waitUntil(5_000) {
-                rule.onAllNodesWithText("正在准备 PDF", substring = true).fetchSemanticsNodes().isNotEmpty()
-            }
+            rule.mainClock.advanceTimeBy(192)
+            loadingDialog.assertDoesNotExist()
+            rule.mainClock.advanceTimeBy(112)
+            loadingDialog.assertIsDisplayed()
+            rule.onNodeWithText("正在准备 PDF", substring = true).assertIsDisplayed()
             resolver.call(authority, "releaseOpen", secondId, null)
             rule.waitUntil(10_000) { model.state.value.session?.book == second }
+            rule.mainClock.advanceTimeByFrame()
+            loadingDialog.assertDoesNotExist()
         } finally {
+            rule.mainClock.autoAdvance = true
             resolver.call(authority, "releaseOpen", firstId, null)
             resolver.call(authority, "releaseOpen", secondId, null)
         }
     }
 
-    @Test fun openingVideoShowsTheCanvasWhilePreparingTheFirstFrame() {
+    @Test fun openingImagesKeepsTheLibraryUntilTheFirstPageLoads() {
+        val authority = "dev.zolive.zviewer.test.documents"
+        val folder = store.readLibrary().first { it.kind == "folder" }
+        val firstPageId = "${DocumentsContract.getDocumentId(Uri.parse(folder.uri))}/page1.jpg"
+        val resolver = context.contentResolver
+        store.saveSettings(store.settings().copy(paged = true))
+        launch()
+        lateinit var model: LibraryViewModel
+        scenario.onActivity { model = ViewModelProvider(it)[LibraryViewModel::class.java] }
+        val uncachedFolder = folder.copy(contentSignature = System.nanoTime().toString())
+        resolver.call(authority, "blockOpen", firstPageId, null)
+        try {
+            scenario.onActivity { model.open(uncachedFolder) }
+            rule.waitUntil(5_000) {
+                model.state.value.waitingForReaderEntry &&
+                    resolver.call(authority, "enteredOpen", firstPageId, null)?.getBoolean("entered") == true
+            }
+            val library = rule.onNodeWithTag("library-screen")
+            val progress = rule.onAllNodes(SemanticsMatcher.expectValue(
+                SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
+            library.assertIsDisplayed()
+
+            resolver.call(authority, "releaseOpen", firstPageId, null)
+            rule.waitUntil(10_000) {
+                !model.state.value.waitingForReaderEntry &&
+                    rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
+            }
+            scenario.onActivity { activity ->
+                assertTrue((activity.window.decorView as ViewGroup).descendants.filterIsInstance<ZoomImageView>()
+                    .any { it.contentDescription?.startsWith("第 1 页") == true && it.drawable != null })
+            }
+            assertTrue(progress.fetchSemanticsNodes().indices.none { progress[it].isDisplayed() })
+            rule.onNodeWithText("准备阅读").assertDoesNotExist()
+        } finally {
+            rule.mainClock.autoAdvance = true
+            resolver.call(authority, "releaseOpen", firstPageId, null)
+        }
+    }
+
+    @Test fun openingVideoKeepsTheLibraryWhilePreparingTheFirstFrame() {
         val authority = "dev.zolive.zviewer.test.documents"
         val tree = DocumentsContract.buildTreeDocumentUri(authority, "root/formats")
         val folderId = "root/formats/video-folder"
@@ -244,15 +374,23 @@ class NavigationInteractionTest {
         resolver.call(authority, "blockOpen", firstVideoId, null)
         try {
             launch()
-            scenario.onActivity { ViewModelProvider(it)[LibraryViewModel::class.java].open(folder) }
-            rule.waitUntil(5_000) {
-                resolver.call(authority, "enteredOpen", firstVideoId, null)?.getBoolean("entered") == true
+            lateinit var model: LibraryViewModel
+            scenario.onActivity {
+                model = ViewModelProvider(it)[LibraryViewModel::class.java]
+                model.open(folder)
             }
-            val canvas = rule.onNodeWithTag("reader-entry-canvas")
-            canvas.assertIsDisplayed()
+            rule.waitUntil(5_000) {
+                model.state.value.waitingForReaderEntry &&
+                    resolver.call(authority, "enteredOpen", firstVideoId, null)?.getBoolean("entered") == true
+            }
+            rule.mainClock.advanceTimeBy(3_200)
+            assertTrue(model.state.value.waitingForReaderEntry)
+            rule.onNodeWithTag("library-screen").assertIsDisplayed()
+            rule.onNodeWithText("准备阅读").assertDoesNotExist()
             resolver.call(authority, "releaseOpen", firstVideoId, null)
             rule.waitUntil(10_000) {
-                rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty()
+                !model.state.value.waitingForReaderEntry &&
+                    rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
             }
         } finally {
             resolver.call(authority, "releaseOpen", firstVideoId, null)
@@ -310,7 +448,8 @@ class NavigationInteractionTest {
         }
         rule.waitUntil(15_000) {
             model.state.value.session?.book == book &&
-                rule.onAllNodesWithTag("reader-entry-canvas").fetchSemanticsNodes().isEmpty()
+                !model.state.value.waitingForReaderEntry &&
+                rule.onAllNodesWithTag("library-screen").fetchSemanticsNodes().isEmpty()
         }
     }
 

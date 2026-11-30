@@ -253,6 +253,7 @@ class BookRepository(private val context: Context) : Closeable {
                         val extracted = mutableListOf<Triple<String, File, String>>()
                         var totalBytes = 0L
                         var foundPdf = false
+                        status(resources.getString(R.string.opening_book, book.title))
                         withArchive(book) { archive ->
                             var entry = Archive.readNextHeader(archive)
                             while (entry != 0L) {

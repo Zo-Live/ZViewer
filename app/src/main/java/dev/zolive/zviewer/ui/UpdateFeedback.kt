@@ -27,7 +27,7 @@ fun UpdateFeedback(state: LibraryState, model: LibraryViewModel) {
     LaunchedEffect(model, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.monitorUpdateDownload() }
     }
-    if (state.session != null || state.opening != null || state.error != null || lifecycleState != Lifecycle.State.RESUMED) return
+    if (state.session != null || state.openingRequest != null || state.error != null || lifecycleState != Lifecycle.State.RESUMED) return
     val prompt = state.updatePrompt
     val activity = LocalActivity.current
     val ready = state.updateDownload as? UpdateDownload.Ready

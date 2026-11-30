@@ -47,6 +47,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+class OpeningRequest internal constructor(internal val message: String)
+
 data class LibraryState(
     val books: List<Book> = emptyList(),
     val treeUri: String? = null,
@@ -67,7 +69,7 @@ data class LibraryState(
     val updateDownload: UpdateDownload? = null,
     val updatePrompt: UpdateInfo? = null,
     @StringRes val updateNotice: Int? = null,
-    internal val openingRequest: Any? = null,
+    internal val openingRequest: OpeningRequest? = null,
     internal val readerFitExpanded: Boolean = false,
     internal val startupPageExpanded: Boolean = false,
 )
@@ -231,7 +233,7 @@ class LibraryViewModel(
 
     fun prepareUpdateInstallation(download: UpdateDownload.Ready): Boolean {
         val current = mutable.value
-        if (current.updateDownload != download || current.session != null || current.opening != null ||
+        if (current.updateDownload != download || current.session != null || current.openingRequest != null ||
             current.error != null) return false
         updateDownloader.markInstallationOffered(download.id)
         mutable.update { it.copy(updateDownload = download.copy(launchAutomatically = false), updateNotice = null) }
@@ -338,8 +340,8 @@ class LibraryViewModel(
 
     fun open(book: Book) {
         cancelStartupReading()
-        val request = Any()
-        mutable.update { it.copy(opening = message(R.string.opening_book, book.title), openingRequest = request, error = null) }
+        val request = OpeningRequest(message(R.string.opening_book, book.title))
+        mutable.update { it.copy(opening = null, openingRequest = request, error = null) }
         openJob?.cancel()
         openJob = viewModelScope.launch {
             val started = android.os.SystemClock.elapsedRealtime()
@@ -368,7 +370,7 @@ class LibraryViewModel(
         }
     }
 
-    private fun updateOpening(request: Any, status: String) {
+    private fun updateOpening(request: OpeningRequest, status: String) {
         mutable.update { if (it.openingRequest === request) it.copy(opening = status) else it }
     }
 
@@ -613,7 +615,7 @@ class LibraryViewModel(
 
     fun clearCache() {
         val current = mutable.value
-        if (current.session != null || current.opening != null || current.clearingCache) return
+        if (current.session != null || current.openingRequest != null || current.clearingCache) return
         val includeCovers = current.settings.clearCovers
         mutable.update { it.copy(clearingCache = true) }
         viewModelScope.launch {

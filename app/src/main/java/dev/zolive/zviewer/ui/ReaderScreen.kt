@@ -6,7 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.WindowManager
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -49,7 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -125,7 +124,7 @@ private fun LazyListLayoutInfo.centerItem(): Int? {
 fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSettings, repository: BookRepository,
     onSettings: (ReaderSettings) -> Unit, onProgress: (Int) -> Unit,
     videoPosition: (Int) -> Long = { 0L }, onVideoProgress: (Int, Long) -> Unit = { _, _ -> }, onBack: () -> Unit,
-    visible: Boolean = true, closing: Boolean = false, onEntryReady: () -> Unit = {},
+    visible: Boolean = true, closing: Boolean = false, onEntryReady: (() -> Unit)? = null,
     readerFitExpanded: Boolean = false, onReaderFitExpanded: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val pagingSpeed = settings.animationSpeedFor(AnimationEffect.ReaderPaging)
@@ -164,7 +163,6 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
     var jumpDialog by remember { mutableStateOf(false) }
     var zoomSequence by remember { mutableIntStateOf(0) }
     var zoomAction by remember { mutableIntStateOf(0) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
     var pageSliderPosition by remember(session) { mutableStateOf<Float?>(null) }
     val sliderTarget by remember(session) { derivedStateOf { pageSliderPosition?.roundToInt() } }
     val scrubbing by remember(session) { derivedStateOf { sliderTarget != null } }
@@ -248,6 +246,23 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
         zoomSequence++
     }
     val loadedItems = remember(session, paging, pagerReading) { mutableStateMapOf<ReaderItem, Unit>() }
+    val waitingForImage = onEntryReady != null && !session.pages[initialPage].isVideo
+    LaunchedEffect(waitingForImage, paging, listState) {
+        if (!waitingForImage) return@LaunchedEffect
+        fun firstScreenReady(): Boolean {
+            if (measuredViewport == IntSize.Zero) return false
+            val panel = if (pagerReading) actualSettledItem else -1
+            val list = if (pagerReading) runLists[panel] else listState
+            if (list == null) return pagerReading && groups == null && ReaderItem(panel, 0) in loadedItems
+            val items = list.layoutInfo.visibleItemsInfo
+            return items.isNotEmpty() && items.all { ReaderItem(panel, it.index) in loadedItems }
+        }
+        do {
+            snapshotFlow { firstScreenReady() }.first { it }
+            withFrameNanos { }
+        } while (!firstScreenReady())
+        onEntryReady?.invoke()
+    }
     val priorityPage = previewPage?.takeUnless { targetPageReady }
     val normalPageLoading = (!scrubbing && pendingPreviewPage == null) || targetPageReady
     val pdfPages = if (session.pdf != null) rememberPdfReaderPages(
@@ -331,12 +346,9 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
             "loop=${settings.loopMode} preview=${settings.videoPreview}")
     }
 
-    PredictiveBackHandler(enabled = visible && !closing && !preferences && !jumpDialog) { events ->
-        try {
-            events.collect { backProgress = it.progress }
-            onProgress(currentPage)
-            onBack()
-        } catch (error: CancellationException) { backProgress = 0f }
+    BackHandler(enabled = visible && !closing && !preferences && !jumpDialog) {
+        onProgress(currentPage)
+        onBack()
     }
 
     DisposableEffect(visible, settings.keepScreenOn) {
@@ -543,12 +555,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
         .then(if (visible && !closing) Modifier else Modifier.semantics { hideFromAccessibility() })) {
-        Box(Modifier.fillMaxSize().onSizeChanged { measuredViewport = it }.graphicsLayer {
-            translationX = size.width * backProgress * .24f
-            scaleX = 1f - backProgress * .08f
-            scaleY = 1f - backProgress * .08f
-            alpha = 1f - backProgress * .25f
-        }.background(background)) {
+        Box(Modifier.fillMaxSize().onSizeChanged { measuredViewport = it }.background(background)) {
             val imageList: @Composable (LazyListState, Int, Int) -> Unit = { state, panel, count ->
                 val items: LazyListScope.() -> Unit = {
                     items(count, key = { it }) { offset ->
@@ -571,7 +578,6 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                             zoomAction = zoomAction, initialRatio = ratios[index], onRatio = { ratios[index] = it },
                             loadEnabled = priorityPage == index || normalPageLoading && (initialImageLoaded || videoBook || first),
                             onLoaded = { onInitialImageLoaded(); loadedItems[item] = Unit }, pdfPages = pdfPages,
-                            onEntryReady = onEntryReady.takeIf { !visible && settled && first },
                             waitingForPreview = previewPage == index && settled && displayed,
                             onPreviewReady = onPreviewReady, preview = continuousPreviews[index],
                             onTap = { controls = !controls }, clipPage = true)
@@ -617,21 +623,25 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                         videoPool != null && session.pages[index].isVideo -> {
                             ReaderVideoPage(mediaItem(item, index), session, settled = settledItem == item,
                                 neighbor = abs(item - settledItem) <= 1, repository, videoPool, videoCovers,
-                                active, allowPlayback = visible && !closing && !scrubbing, settings, foreground, background,
+                                active, allowPlayback = visible && !closing && !scrubbing,
+                                settings, foreground, background,
                                 videoPosition, onVideoProgress,
                                 if (zoomItem == ReaderItem(item, 0)) zoomSequence else 0, zoomAction,
-                                previewPage, onPreviewReady, onEntryReady = if (visible) null else onEntryReady,
+                                previewPage, onPreviewReady, onEntryReady = onEntryReady,
                                 onTap = { controls = !controls }, onEnded = onVideoEnded)
                         }
                         else -> {
                             val current = if (videoBook) settledItem == item else pagerState.currentPage == item
+                            val readerItem = ReaderItem(item, 0)
+                            DisposableEffect(loadedItems, readerItem) {
+                                onDispose { loadedItems.remove(readerItem) }
+                            }
                             ReaderPage(session, index, repository, settings, viewport, currentImage, index == currentPage,
                                 active = active && normalPageLoading && current,
                                 foreground = foreground, zoomSequence = if (zoomItem == ReaderItem(item, 0)) zoomSequence else 0,
                                 zoomAction = zoomAction, loadEnabled = priorityPage == index ||
                                     normalPageLoading && (initialImageLoaded || videoBook || current),
-                                onLoaded = onInitialImageLoaded, pdfPages = pdfPages,
-                                onEntryReady = onEntryReady.takeIf { !visible && current },
+                                onLoaded = { onInitialImageLoaded(); loadedItems[readerItem] = Unit }, pdfPages = pdfPages,
                                 waitingForPreview = previewPage == index && current, onPreviewReady = onPreviewReady,
                                 onTap = { controls = !controls }, clipPage = videoBook || settings.pagedImageFit != PagedImageFit.Screen)
                         }
@@ -999,22 +1009,22 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
     viewport: IntSize, currentImage: CurrentReaderImage, retainImage: Boolean, active: Boolean,
     foreground: Color, zoomSequence: Int, zoomAction: Int, initialRatio: Float? = null,
     onRatio: (Float) -> Unit = {}, loadEnabled: Boolean = true, onLoaded: () -> Unit = {},
-    pdfPages: SnapshotStateMap<Int, Result<Bitmap>>? = null, onEntryReady: (() -> Unit)? = null,
+    pdfPages: SnapshotStateMap<Int, Result<Bitmap>>? = null,
     waitingForPreview: Boolean, onPreviewReady: (Int) -> Unit, preview: ReaderPagePreview? = null, onTap: () -> Unit,
     clipPage: Boolean) {
     if (pdfPages != null) {
         val bitmap = pdfPages[index]?.getOrNull()
         val resources = LocalContext.current.resources
         val image = remember(bitmap, resources) { bitmap?.let { BitmapDrawable(resources, it) } }
-        val loaded = pdfPages[index] != null
-        LaunchedEffect(loaded, waitingForPreview, onEntryReady != null) {
+        val failure = pdfPages[index]?.isFailure == true
+        val loaded = image != null || failure
+        LaunchedEffect(loaded, waitingForPreview) {
             if (loaded) {
                 onLoaded()
                 if (waitingForPreview) onPreviewReady(index)
-                onEntryReady?.invoke()
             }
         }
-        ReaderPageContent(index, image, pdfPages[index]?.isFailure == true, settings, viewport, active,
+        ReaderPageContent(index, image, failure, settings, viewport, active,
             foreground, zoomSequence, zoomAction, initialRatio, onRatio, onTap,
             onRetry = { pdfPages.remove(index) }, preview = preview, clipPage = clipPage)
         return
@@ -1049,15 +1059,15 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
         ReaderPagePreview(index, retained.toBitmap(frameWidth, frameHeight))
     } else null
     val loaded = drawable != null || failure
-    LaunchedEffect(loaded, waitingForPreview, onEntryReady != null) {
+    LaunchedEffect(loaded, waitingForPreview) {
         if (loaded) {
             onLoaded()
             if (waitingForPreview) onPreviewReady(index)
-            onEntryReady?.invoke()
         }
     }
     ReaderPageContent(index, drawable, failure, settings, viewport, active, foreground, zoomSequence, zoomAction,
-        initialRatio, onRatio, onTap, onRetry = { retry++ }, preview = retainedPreview ?: preview, clipPage = clipPage)
+        initialRatio, onRatio, onTap, onRetry = { retry++ }, preview = retainedPreview ?: preview,
+        clipPage = clipPage)
 }
 
 @Composable
@@ -1077,7 +1087,8 @@ private fun ReaderPageContent(index: Int, image: Drawable?, failure: Boolean, se
     val layout = if (settings.paged) Modifier.fillMaxSize() else continuousPageLayout(viewport, ratio, settings)
     Box(if (clipPage) layout.clipToBounds() else layout, contentAlignment = Alignment.Center) {
         if (image != null) {
-            AndroidView(factory = { context -> ZoomImageView(context) }, modifier = Modifier.fillMaxSize(),
+            AndroidView(factory = { context -> ZoomImageView(context) },
+                modifier = Modifier.fillMaxSize(),
                 onRelease = ZoomImageView::clearImage,
                 update = { view ->
                     view.onTap = onTap
@@ -1097,6 +1108,8 @@ private fun ReaderPageContent(index: Int, image: Drawable?, failure: Boolean, se
             }
         } else if (preview != null) {
             ReaderPreviewImage(preview, Modifier.fillMaxSize().clipToBounds(), fit = fit, reverse = reverse)
-        } else AppCircularProgressIndicator(Modifier.size(28.dp), color = foreground)
+        } else {
+            AppCircularProgressIndicator(Modifier.size(28.dp), color = foreground)
+        }
     }
 }
