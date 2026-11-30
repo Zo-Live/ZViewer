@@ -402,7 +402,10 @@ class SettingsMenuTest {
         master.performClick().assertIsOff()
         favorite.assertIsNotEnabled().assertIsOff()
         setting("打开开关").assertIsNotEnabled().assertIsOn()
+        setting("选择预设主题色").assertIsNotEnabled().assertIsOn()
         assertFalse(store.settings().hapticsEnabledFor(HapticEvent.EnableHapticFeedback))
+        assertFalse(store.settings().hapticsEnabledFor(HapticEvent.ThemeColorPreset))
+        assertTrue(store.settings().hapticsEnabledFor(HapticEvent.MenuSelection))
         assertTrue(store.settings().hapticsEnabledFor(HapticEvent.RemoveFavorite))
         rule.onNodeWithContentDescription("返回触感设置").performClick()
         back.performClick()
@@ -413,6 +416,8 @@ class SettingsMenuTest {
         setting("确认与开启").performClick()
         master.assertIsOff().performClick().assertIsOn()
         favorite.assertIsEnabled().assertIsOff()
+        setting("选择预设主题色").assertIsEnabled().assertIsOn()
+        assertTrue(store.settings().hapticsEnabledFor(HapticEvent.ThemeColorPreset))
         assertEquals(setOf(HapticEvent.AddFavorite), store.settings().disabledHaptics)
     }
 
