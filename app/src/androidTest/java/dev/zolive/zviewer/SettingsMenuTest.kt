@@ -518,9 +518,9 @@ class SettingsMenuTest {
 
         setting("阅读").performClick()
         fade.performScrollTo().assertIsOn().assert(hasText("打开漫画时淡入，关闭漫画时淡出。"))
+        val dark = setting("深色阅读背景").performScrollTo().assertIsDisplayed()
         val fadeBounds = fade.fetchSemanticsNode().boundsInRoot
-        val pageNumberBounds = setting("右下角显示页码").fetchSemanticsNode().boundsInRoot
-        assertEquals(fadeBounds.bottom, pageNumberBounds.top, 1f)
+        assertEquals(fadeBounds.bottom, dark.fetchSemanticsNode().boundsInRoot.top, 1f)
         fade.performClick().assertIsOff()
         scenario.recreate()
         fade.assertIsOff()

@@ -990,11 +990,6 @@ internal fun ReaderPreferences(
         checked = settings.rightToLeft,
         enabled = !settings.vertical,
     ) { onSettings(settings.copy(rightToLeft = it)) }
-    PreferenceSwitch(
-        title = stringResource(R.string.reader_fade),
-        subtitle = stringResource(R.string.reader_fade_hint),
-        checked = settings.readerFade,
-    ) { onSettings(settings.copy(readerFade = it)) }
     PreferenceSwitch(stringResource(R.string.show_page_number), checked = settings.showPageNumber) {
         onSettings(settings.copy(showPageNumber = it))
     }
@@ -1004,6 +999,11 @@ internal fun ReaderPreferences(
     PreferenceSwitch(stringResource(R.string.reset_progress_on_close), checked = settings.resetProgressOnClose) {
         onSettings(settings.copy(resetProgressOnClose = it))
     }
+    PreferenceSwitch(
+        title = stringResource(R.string.reader_fade),
+        subtitle = stringResource(R.string.reader_fade_hint),
+        checked = settings.readerFade,
+    ) { onSettings(settings.copy(readerFade = it)) }
     PreferenceSwitch(stringResource(R.string.reader_dark), stringResource(R.string.reader_dark_hint), settings.readerDark) { onSettings(settings.copy(readerDark = it)) }
     PreferenceSwitch(stringResource(R.string.loop_single_video), stringResource(R.string.loop_single_video_hint), settings.videoLoopSingle) { onSettings(settings.copy(videoLoopSingle = it)) }
     PreferenceSwitch(stringResource(R.string.video_preview), stringResource(R.string.video_preview_hint), settings.videoPreview) { onSettings(settings.copy(videoPreview = it)) }
